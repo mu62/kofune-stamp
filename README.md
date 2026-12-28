@@ -22,3 +22,17 @@
 6. 公開(GitHub Pages)。スタッフ画面は `公開URL/#staff`。
 
 `API_URL` が空のままなら、端末内だけで動く試用モードです(試用パスワード `kofune-test`)。
+
+## お客さんの任意ログイン(LINE / Google)
+復元コードはそのまま使え、ログインは「あれば便利」の追加機能です。ログインしたアカウントは、いまのカードに結び付きます(別の端末でログインすると同じカードが開きます)。保存するのは各サービスの利用者IDだけです。
+設定しないあいだは、ログインのボタンは表示されません。
+
+**Google**
+1. Google Cloud Console で「OAuth クライアントID」(種類: ウェブアプリケーション)を作成。承認済みのJavaScript生成元に `https://mu62.github.io` を追加。
+2. クライアントIDを、Apps Scriptのスクリプトプロパティ `GOOGLE_CLIENT_ID` と、`dev/src.html` の `GOOGLE_CLIENT_ID` の両方に入れる。
+
+**LINE**
+1. LINE Developers で「LINEログイン」のチャネルを作成(公開済みにする)。コールバックURLに `https://mu62.github.io/kofune-stamp/` を登録。
+2. チャネルIDを `LINE_CHANNEL_ID`(スクリプトプロパティと `dev/src.html` の両方)、チャネルシークレットをスクリプトプロパティ `LINE_CHANNEL_SECRET`(HTMLには入れない)に入れる。
+
+`dev/src.html` を直したら `python3 -I dev/build.py` で `index.html` を作り直します。

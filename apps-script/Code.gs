@@ -27,7 +27,7 @@ function doGet() {
 }
 
 function route_(p) {
-  const pub = ['sakes', 'register', 'card', 'redeem', 'login'];
+  const pub = ['sakes', 'register', 'card', 'redeem', 'login', 'loginGoogle', 'loginLine'];
   if (pub.indexOf(p.action) < 0 && !isStaff_(p.auth)) return {ok: false, error: 'auth'};
   switch (p.action) {
     case 'sakes': return {ok: true, today: today_(), sakes: readSakes_().map(publicSake_)};
@@ -35,6 +35,8 @@ function route_(p) {
     case 'card': return card_(String(p.code || ''));
     case 'redeem': return redeem_(String(p.code || ''), String(p.token || ''));
     case 'login': return login_(String(p.password || ''));
+    case 'loginGoogle': return accountLogin_('google', verifyGoogle_(String(p.idToken || '')), String(p.code || ''));
+    case 'loginLine': return accountLogin_('line', verifyLine_(String(p.authCode || ''), String(p.redirectUri || '')), String(p.code || ''));
     case 'adminSakes': return {ok: true, sakes: readSakes_().map(publicSake_)};
     case 'saveSake': return saveSake_(p.sake);
     case 'candidates': return candidates_();
@@ -117,6 +119,50 @@ function redeem_(code, token) {
       st[id] = t; added.push(publicSake_(m));
     });
     return {ok: true, added: added, already: already, stamps: st};
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- お客さんのログイン(任意。LINE / Google)。復元コードのカードにアカウントを結び付ける ----------
+ * 保存するのは各サービスの利用者ID(sub)だけで、名前やメールアドレスは保存しません。
+ * スクリプトプロパティ: GOOGLE_CLIENT_ID / LINE_CHANNEL_ID / LINE_CHANNEL_SECRET */
+function accountsSheet_() { return sheet_('accounts', ['provider', 'sub', 'code', 'created']); }
+function verifyGoogle_(idToken) {
+  const cid = prop_('GOOGLE_CLIENT_ID', '');
+  if (!cid || !idToken) return '';
+  try {
+    const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), {muteHttpExceptions: true});
+    if (r.getResponseCode() !== 200) return '';
+    const j = JSON.parse(r.getContentText());
+    if (j.aud !== cid || ['accounts.google.com', 'https://accounts.google.com'].indexOf(j.iss) < 0) return '';
+    return String(j.sub || '');
+  } catch (e) { return ''; }
+}
+function verifyLine_(authCode, redirectUri) {
+  const cid = prop_('LINE_CHANNEL_ID', ''), secret = prop_('LINE_CHANNEL_SECRET', '');
+  if (!cid || !secret || !authCode || !redirectUri) return '';
+  try {
+    const t = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/token', {method: 'post', muteHttpExceptions: true,
+      payload: {grant_type: 'authorization_code', code: authCode, redirect_uri: redirectUri, client_id: cid, client_secret: secret}});
+    if (t.getResponseCode() !== 200) return '';
+    const idt = JSON.parse(t.getContentText()).id_token;
+    if (!idt) return '';
+    const v = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {method: 'post', muteHttpExceptions: true, payload: {id_token: idt, client_id: cid}});
+    if (v.getResponseCode() !== 200) return '';
+    return String(JSON.parse(v.getContentText()).sub || '');
+  } catch (e) { return ''; }
+}
+/* 既に結び付いたアカウントならそのカードを返す。初めてなら、いまのカード(あれば)に結び付ける。なければ新しいカードを作る */
+function accountLogin_(provider, sub, curCode) {
+  if (!sub) return {ok: false, error: 'login_failed'};
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = accountsSheet_();
+    const rows = sh.getDataRange().getValues().slice(1);
+    for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === provider && String(rows[i][1]) === 's:' + sub) return {ok: true, code: String(rows[i][2]), linked: false};
+    let code = curCode, created = false;
+    if (!cardExists_(code)) { code = newCode_(); cardsSheet_().appendRow([code, new Date()]); created = true; }
+    sh.appendRow([provider, 's:' + sub, code, new Date()]);  // 数字だけのIDが数値に変換されないよう接頭辞を付ける
+    return {ok: true, code: code, linked: !created, created: created};
   } finally { lock.releaseLock(); }
 }
 

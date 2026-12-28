@@ -2370,6 +2370,8 @@ var qrcode = function() {
  API_URL にGoogle Apps ScriptのウェブアプリURLを入れると本番(共有サーバー)モード。
  空のままだと、この端末だけで動く試用モード(模擬サーバー)になります。 */
 const MENU_URL = '';   // 現在提供中のお酒を載せたWEBメニューのURL(空ならリンクを出さない)
+const GOOGLE_CLIENT_ID = '';   // Googleログイン用(空ならボタンを出さない)
+const LINE_CHANNEL_ID = '';     // LINEログイン用(空ならボタンを出さない)
 const API_URL = 'https://script.google.com/macros/s/AKfycbwdV10lb-bIXy1tGLuacyMoah3dOB4L7CrhDSHWx2__hwbfcMpecwuhCCJy6WAn43frow/exec';
 
 /* ===== API層 ===== */
@@ -2406,6 +2408,14 @@ const Mock = {
         tk.card = p.code; const added = [], already = [];
         tk.ids.forEach(id => { const m = d.sakes.find(x => x.id === id); if (!m || m.status === 'next') return; if (c[id]) already.push(m); else { c[id] = t; added.push(m); } });
         this.save(d); return {ok: true, added, already, stamps: c};
+      }
+      case 'loginGoogle': case 'loginLine': {
+        const prov = action === 'loginGoogle' ? 'google' : 'line', sub = String(p.idToken || p.authCode || '').replace(/^mock:/, '');
+        if (!sub) return {ok: false, error: 'login_failed'};
+        d.accounts = d.accounts || {}; const k = prov + ':' + sub;
+        if (d.accounts[k]) return {ok: true, code: d.accounts[k], linked: false};
+        let code = p.code, created = false; if (!d.cards[code]) { code = newCode(); d.cards[code] = {}; created = true; }
+        d.accounts[k] = code; this.save(d); return {ok: true, code, linked: !created, created};
       }
       case 'login': if (p.password !== d.pass) return {ok: false, error: 'bad_password'}; { const s = rnd() + rnd(); d.sessions[s] = 1; this.save(d); return {ok: true, auth: s}; }
       case 'adminSakes': return need(() => ({ok: true, sakes: d.sakes}));
@@ -2453,6 +2463,7 @@ const I18N = {
     card: 'スタンプカード', how: 'KOFUNEの店頭で飲んだSAKEが、お会計のあとスタンプになります(ボトルの購入は対象外です)。お会計のときにスタッフがQRコードを出しますので、読み取ってください。過去に飲んだSAKEも、スタッフにお伝えください。',
     reward: '特典は準備中です。', save: 'カードの保存・引き継ぎ', yourCode: 'あなたの復元コード', codeNote: 'スマホの変更やブラウザのデータ削除でスタンプが見えなくなったら、このコードを入力すると戻せます。スクリーンショットかメモで保存してください。',
     noCode: '最初のスタンプを押すと、復元コードが発行されます。', restore: 'コードを入力して復元', restoreTitle: 'カードを復元', restoreGo: '復元する', notFound: 'そのコードは見つかりませんでした', restored: '✅ カードを復元しました。',
+    loginTitle: 'ログインで引き継ぎ(任意)', loginNote: 'ログインすると、機種変更やデータ削除のあとでも、同じアカウントでカードを呼び出せます。保存するのは各サービスの利用者IDだけで、名前やメールアドレスは保存しません。復元コードも引き続き使えます。', loginGoogle: 'Googleでログイン', loginLine: 'LINEでログイン', loginOk: '✅ ログインしました。このアカウントでカードを引き継げます。', loginFail: '⚠️ ログインできませんでした。もう一度お試しください。',
     staff: 'スタッフ用', close: '閉じる', netErr: '通信できませんでした。電波の良い場所でもう一度お試しください。', notYet: 'まだスタンプがありません。', stamped: d => `✅ スタンプ済み (${d})`,
     added: n => `${n}件のスタンプを押しました！`, already: '押印済み', allAlready: '✅ このSAKEはすべて押印済みです。', expired: '⚠️ このQRコードは有効期限が切れています。スタッフにもう一度お声がけください。', used: '⚠️ このQRコードは別のカードで使われています。', invalid: '⚠️ このQRコードは無効です。', saveCode: '画面の下に復元コードがあります。保存しておくと安心です。'},
   en: {sub: 'Collect the SAKE you enjoy at KOFUNE', menu: 'See what we are serving now', next: 'Coming soon', nextTag: 'Next', got: 'Stamped',
@@ -2460,6 +2471,7 @@ const I18N = {
     card: 'Stamp card', how: 'SAKE you drink at KOFUNE becomes a stamp after you pay (bottle purchases do not count). Our staff will show you a QR code at checkout. Please scan it. For SAKE you had before, just tell our staff.',
     reward: 'A reward is coming soon.', save: 'Save / transfer your card', yourCode: 'Your recovery code', codeNote: 'If your stamps disappear after changing phones or clearing browser data, enter this code to get them back. Please save it as a screenshot or a note.',
     noCode: 'Your recovery code appears after your first stamp.', restore: 'Restore with a code', restoreTitle: 'Restore your card', restoreGo: 'Restore', notFound: 'That code was not found.', restored: '✅ Your card has been restored.',
+    loginTitle: 'Log in to keep your card (optional)', loginNote: 'After logging in, you can bring your card back on a new phone or after clearing data. We only store the service user ID, never your name or email. Your recovery code still works.', loginGoogle: 'Continue with Google', loginLine: 'Continue with LINE', loginOk: '✅ Logged in. You can now restore this card with this account.', loginFail: '⚠️ Login failed. Please try again.',
     staff: 'Staff', close: 'Close', netErr: 'Could not connect. Please try again with a better signal.', notYet: 'No stamp yet.', stamped: d => `✅ Stamped (${d})`,
     added: n => `${n} stamp(s) added!`, already: 'Already stamped', allAlready: '✅ All of these were already stamped.', expired: '⚠️ This QR code has expired. Please ask our staff again.', used: '⚠️ This QR code was used by another card.', invalid: '⚠️ This QR code is not valid.', saveCode: 'Your recovery code is at the bottom of the page. Please save it.'}
 };
@@ -2515,9 +2527,10 @@ async function renderCustomer(flash) {
     return `<div class="cell ${on ? 'on' : ''} ${future ? 'future' : ''}" data-id="${esc(m.id)}">${on && m.photo ? `<img src="${esc(m.photo)}" alt="">` : ''}${on ? '<div class="stamp"><b>済</b></div>' : ''}<span class="lbl">${esc(sname(m))}</span></div>`;
   }).join('') + '</div>';
   h += `<p class="note">${tr('how')}</p>`;
-  h += `<h2>${tr('save')}</h2><div class="card"><div class="body">${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div><p class="note">${tr('codeNote')}</p>` : `<p class="note">${tr('noCode')}</p>`}<button class="sub sm" id="restore">${tr('restore')}</button></div></div>`;
+  h += `<h2>${tr('save')}</h2><div class="card"><div class="body">${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div><p class="note">${tr('codeNote')}</p>` : `<p class="note">${tr('noCode')}</p>`}<button class="sub sm" id="restore">${tr('restore')}</button></div></div>${loginBlock()}`;
   h += `<div class="foot"><a href="#staff">${tr('staff')}</a></div>`;
   app.innerHTML = h;
+  initLogin();
   document.getElementById('restore').onclick = () => {
     const el = showModal(`<h3>${tr('restoreTitle')}</h3><input id="rc" placeholder="XXXXX-XXXXX" autocapitalize="characters"><button id="rgo">${tr('restoreGo')}</button>`);
     el.querySelector('#rgo').onclick = async () => {
@@ -2534,6 +2547,36 @@ async function renderCustomer(flash) {
 }
 function sakeCard(m, kind, my) {
   return `<div class="card">${m.photo ? `<img class="ph" src="${esc(m.photo)}" alt="${esc(sname(m))}">` : ''}<div class="body"><span class="tag next">${tr('nextTag')}</span>${my[m.id] ? `<span class="tag got">${tr('got')}</span>` : ''}<div class="name">${esc(sname(m))}</div><div class="period">${esc(m.brewer)}</div>${snote(m) ? `<div class="note">${esc(snote(m))}</div>` : ''}</div></div>`;
+}
+
+/* ===== 任意ログイン(Google / LINE)。復元コードのカードにアカウントを結び付ける ===== */
+const lineRedirect = () => location.origin + location.pathname;
+const loginOn = () => !!(GOOGLE_CLIENT_ID || LINE_CHANNEL_ID || !API_URL);
+function loginBlock() {
+  if (!loginOn()) return '';
+  return `<div class="card"><div class="body"><b>${tr('loginTitle')}</b><p class="note">${tr('loginNote')}</p>${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:8px 0"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%">${tr('loginLine')}</button>` : ''}</div></div>`;
+}
+function initLogin() {
+  const g = document.getElementById('g-btn'), l = document.getElementById('line-btn');
+  if (g && !API_URL) { g.innerHTML = `<button class="sub" style="width:100%" id="g-mock">${tr('loginGoogle')} (試用)</button>`; g.firstChild.onclick = () => doLogin('loginGoogle', {idToken: 'mock:' + (prompt('試用: アカウント名') || '')}); }
+  else if (g) {
+    const go = () => { google.accounts.id.initialize({client_id: GOOGLE_CLIENT_ID, callback: r => doLogin('loginGoogle', {idToken: r.credential})}); google.accounts.id.renderButton(g, {theme: 'outline', size: 'large', text: 'continue_with', locale: LANG, width: Math.min(320, g.clientWidth || 320)}); };
+    if (window.google && google.accounts) go(); else { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = go; document.head.appendChild(sc); }
+  }
+  if (l) l.onclick = () => {
+    if (!API_URL) return doLogin('loginLine', {authCode: 'mock:' + (prompt('試用: アカウント名') || '')});
+    const st = rnd() + rnd(); LS.set('line-state', st);
+    location.href = 'https://access.line.me/oauth2/v2.1/authorize?' + new URLSearchParams({response_type: 'code', client_id: LINE_CHANNEL_ID, redirect_uri: lineRedirect(), state: st, scope: 'openid'});
+  };
+}
+async function doLogin(action, payload) {
+  let flash;
+  try {
+    await loadCard();
+    const r = await Api.call(action, {...payload, code: cardCode || ''});
+    if (r.ok) { cardCode = r.code; LS.set('stamp-code', cardCode); flash = box(tr('loginOk')); } else flash = box(tr('loginFail'));
+  } catch (e) { flash = netErr(); }
+  renderCustomer(flash);
 }
 
 /* ===== 会計後のQR読み取り(選ばれたSAKEがまとめて押される) ===== */
@@ -2639,6 +2682,10 @@ function route() {
   document.getElementById('lang').style.display = '';
   if (location.hash === '#staff') return renderStaff();
   if (q.get('t')) return handleTicket(q.get('t'));
+  if (q.get('code') && q.get('state') && q.get('state') === LS.get('line-state')) {   // LINEログインから戻ってきた
+    const c = q.get('code'); localStorage.removeItem('line-state'); history.replaceState(null, '', location.pathname);
+    return doLogin('loginLine', {authCode: c, redirectUri: lineRedirect()});
+  }
   renderCustomer();
 }
 window.addEventListener('hashchange', route);
