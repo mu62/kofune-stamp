@@ -59,6 +59,7 @@ label{font-size:13px;color:var(--mute)}
 .hb{padding:4px 12px;font-size:12px;background:transparent;border:1px solid rgba(255,255,255,.8);color:#fff;border-radius:99px}
 .hb.on{background:#fff;color:var(--accent)}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0}.sep:before,.sep:after{content:'';flex:1;height:1px;background:var(--line)}
+.opt{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;text-align:left}.opt b{display:block;margin-bottom:8px}
 .link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:4px;font-weight:400}
 .foot{text-align:center;margin:30px 0 10px;font-size:12px;color:var(--mute)}
 .foot a{color:var(--mute)}
@@ -170,7 +171,7 @@ const I18N = {
     reward: '特典は準備中です。', save: 'カードの保存・引き継ぎ', yourCode: 'あなたの復元コード', codeNote: 'スマホの変更やブラウザのデータ削除でスタンプが見えなくなったら、このコードを入力すると戻せます。スクリーンショットかメモで保存してください。',
     noCode: '最初のスタンプを押すと、復元コードが発行されます。', restore: 'コードを入力して復元', restoreTitle: 'カードを復元', restoreGo: '復元する', notFound: 'そのコードは見つかりませんでした', restored: '✅ カードを復元しました。',
     loginTitle: 'ログイン', loginNote: 'ログインすると、機種変更やデータ削除のあとでも、同じアカウントでカードを呼び出せます。保存するのは各サービスの利用者IDだけで、名前やメールアドレスは保存しません。復元コードも引き続き使えます。', loginGoogle: 'Googleでログイン', loginLine: 'LINEでログイン', loginOk: '✅ ログインしました。このアカウントでカードを引き継げます。', loginFail: '⚠️ ログインできませんでした。もう一度お試しください。',
-    promptTitle: 'スタンプを失わないために', promptBody: 'いまはログインしていないため、ブラウザのデータを消したり機種変更したりすると、スタンプが見られなくなります。ログインするか、下の復元コードの画面を<b>スクリーンショット</b>で保存してください。', promptLogin: 'ログインして保存する', copyCode: '復元コードをコピー', copied: 'コピーしました', later: 'あとで',
+    promptTitle: 'スタンプを失わないために', promptBody: 'いまはログインしていないため、ブラウザのデータを消したり機種変更したりすると、スタンプが見られなくなります。次のどちらかで保存してください。', optLogin: '① ログインして保存(おすすめ)', optShot: '② この画面をスクリーンショットで保存', codeLabel: '復元コード', shotNote: 'このコードがあれば、あとからスタンプを復元できます。', later: 'あとで',
     login: 'ログイン', account: 'アカウント', logout: 'ログアウト', logoutAsk: 'ログアウトしますか?(スタンプは消えません。同じアカウントでログインすれば、また見られます)', loggedOut: '✅ ログアウトしました。', loggedInAs: p => `${p}でログイン中`, or: 'または', useCode: '復元コードを入力して復元',
     staff: 'スタッフ用', close: '閉じる', netErr: '通信できませんでした。電波の良い場所でもう一度お試しください。', notYet: 'まだスタンプがありません。', stamped: d => `✅ スタンプ済み (${d})`,
     added: n => `${n}件のスタンプを押しました！`, already: '押印済み', allAlready: '✅ このSAKEはすべて押印済みです。', expired: '⚠️ このQRコードは有効期限が切れています。スタッフにもう一度お声がけください。', used: '⚠️ このQRコードは別のカードで使われています。', invalid: '⚠️ このQRコードは無効です。', saveCode: '画面の下に復元コードがあります。保存しておくと安心です。'},
@@ -180,7 +181,7 @@ const I18N = {
     reward: 'A reward is coming soon.', save: 'Save / transfer your card', yourCode: 'Your recovery code', codeNote: 'If your stamps disappear after changing phones or clearing browser data, enter this code to get them back. Please save it as a screenshot or a note.',
     noCode: 'Your recovery code appears after your first stamp.', restore: 'Restore with a code', restoreTitle: 'Restore your card', restoreGo: 'Restore', notFound: 'That code was not found.', restored: '✅ Your card has been restored.',
     loginTitle: 'Log in', loginNote: 'After logging in, you can bring your card back on a new phone or after clearing data. We only store the service user ID, never your name or email. Your recovery code still works.', loginGoogle: 'Continue with Google', loginLine: 'Continue with LINE', loginOk: '✅ Logged in. You can now restore this card with this account.', loginFail: '⚠️ Login failed. Please try again.',
-    promptTitle: 'Keep your stamps safe', promptBody: 'You are not logged in, so your stamps may disappear if you clear browser data or change phones. Please log in, or save a <b>screenshot</b> of the recovery code below.', promptLogin: 'Log in to save', copyCode: 'Copy recovery code', copied: 'Copied', later: 'Later',
+    promptTitle: 'Keep your stamps safe', promptBody: 'You are not logged in, so your stamps may disappear if you clear browser data or change phones. Please save them in one of these ways.', optLogin: '1. Log in to save (recommended)', optShot: '2. Take a screenshot of this screen', codeLabel: 'Recovery code', shotNote: 'With this code you can restore your stamps later.', later: 'Later',
     login: 'Log in', account: 'Account', logout: 'Log out', logoutAsk: 'Log out? (Your stamps are not deleted. Log in with the same account to see them again.)', loggedOut: '✅ Logged out.', loggedInAs: p => `Logged in with ${p}`, or: 'or', useCode: 'Restore with a recovery code',
     staff: 'Staff', close: 'Close', netErr: 'Could not connect. Please try again with a better signal.', notYet: 'No stamp yet.', stamped: d => `✅ Stamped (${d})`,
     added: n => `${n} stamp(s) added!`, already: 'Already stamped', allAlready: '✅ All of these were already stamped.', expired: '⚠️ This QR code has expired. Please ask our staff again.', used: '⚠️ This QR code was used by another card.', invalid: '⚠️ This QR code is not valid.', saveCode: 'Your recovery code is at the bottom of the page. Please save it.'}
@@ -263,9 +264,11 @@ function openRestore() {
 /* ログインしていない人に、データを失わないための保存方法(ログイン / 復元コードのスクリーンショット)を案内する */
 function showSavePrompt() {
   sessionStorage.setItem('save-prompt', '1');
-  const el = showModal(`<h3>${tr('promptTitle')}</h3><p style="text-align:left">${tr('promptBody')}</p><div class="code">${showCode(cardCode)}</div><p><button id="sp-login" style="width:100%">${tr('promptLogin')}</button></p><p><button class="sub" id="sp-copy" style="width:100%">${tr('copyCode')}</button></p><p><button class="link" data-close>${tr('later')}</button></p>`, true);
-  el.querySelector('#sp-login').onclick = () => { el.remove(); openLogin(); };
-  el.querySelector('#sp-copy').onclick = async e => { try { await navigator.clipboard.writeText(showCode(cardCode)); e.target.textContent = tr('copied'); } catch (x) {} };
+  const el = showModal(`<h3>${tr('promptTitle')}</h3><p style="text-align:left">${tr('promptBody')}</p>
+    <div class="opt"><b>${tr('optLogin')}</b>${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:6px 0;display:flex;justify-content:center"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}</div>
+    <div class="opt"><b>${tr('optShot')}</b><div class="note">${tr('codeLabel')}</div><div class="code">${showCode(cardCode)}</div><p class="note" style="margin:0">${tr('shotNote')}</p></div>
+    <p><button class="link" data-close>${tr('later')}</button></p>`, true);
+  initLogin();
 }
 
 /* ===== 任意ログイン(Google / LINE)。復元コードのカードにアカウントを結び付ける ===== */
