@@ -38,7 +38,7 @@ function route_(p) {
     case 'adminSakes': return {ok: true, sakes: readSakes_().map(publicSake_)};
     case 'saveSake': return saveSake_(p.sake);
     case 'candidates': return candidates_();
-    case 'importSake': return importSake_(String(p.key || ''), String(p.start || ''), String(p.end || ''));
+    case 'importSake': return importSake_(String(p.key || ''), String(p.status || ''));
     case 'createTicket': return createTicket_(p.ids);
     case 'changePass': return changePass_(String(p.password || ''));
   }
@@ -53,7 +53,7 @@ function sheet_(name, header) {
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(header); sh.setFrozenRows(1); }
   return sh;
 }
-const SAKE_HEAD = ['id', 'name', 'nameEn', 'brewer', 'start', 'end', 'photoId', 'note', 'noteEn', 'hidden'];
+const SAKE_HEAD = ['id', 'name', 'nameEn', 'brewer', 'status', 'photoId', 'note', 'noteEn', 'hidden'];  // status: 空=提供済み(スタンプ可) / next=次回予定
 function sakesSheet_() { return sheet_('sakes', SAKE_HEAD); }
 function cardsSheet_() { return sheet_('cards', ['code', 'created']); }
 function stampsSheet_() { return sheet_('stamps', ['code', 'sakeId', 'date']); }
@@ -61,13 +61,13 @@ function cell_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy
 function readSakes_() {
   const rows = sakesSheet_().getDataRange().getValues().slice(1);
   return rows.filter(function (r) { return r[0]; }).map(function (r) {
-    return {id: String(r[0]), name: String(r[1]), nameEn: String(r[2] || ''), brewer: String(r[3] || ''), start: cell_(r[4]), end: cell_(r[5]),
-      photoId: String(r[6] || ''), note: String(r[7] || ''), noteEn: String(r[8] || ''), hidden: r[9] === true || String(r[9]) === 'TRUE' || String(r[9]) === '1'};
+    return {id: String(r[0]), name: String(r[1]), nameEn: String(r[2] || ''), brewer: String(r[3] || ''), status: String(r[4]) === 'next' ? 'next' : '',
+      photoId: String(r[5] || ''), note: String(r[6] || ''), noteEn: String(r[7] || ''), hidden: r[8] === true || String(r[8]) === 'TRUE' || String(r[8]) === '1'};
   });
 }
 function photoUrl_(id) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w800' : ''; }
 function publicSake_(m) {
-  return {id: m.id, name: m.name, nameEn: m.nameEn || m.name, brewer: m.brewer, start: m.start, end: m.end, note: m.note, noteEn: m.noteEn || m.note, photo: photoUrl_(m.photoId), hidden: m.hidden};
+  return {id: m.id, name: m.name, nameEn: m.nameEn || m.name, brewer: m.brewer, status: m.status, note: m.note, noteEn: m.noteEn || m.note, photo: photoUrl_(m.photoId), hidden: m.hidden};
 }
 function randHex_(n) { let s = ''; while (s.length < n) s += Utilities.getUuid().replace(/-/g, ''); return s.slice(0, n); }
 function prop_(k, d) { return PropertiesService.getScriptProperties().getProperty(k) || d; }
@@ -111,7 +111,7 @@ function redeem_(code, token) {
     const sakes = readSakes_(), t = today_(), st = stampsOf_(code), added = [], already = [];
     tk.ids.forEach(function (id) {
       const m = sakes.filter(function (x) { return x.id === id; })[0];
-      if (!m || m.start > t) return;
+      if (!m || m.status === 'next') return;
       if (st[id]) { already.push(publicSake_(m)); return; }
       stampsSheet_().appendRow([code, id, t]);
       st[id] = t; added.push(publicSake_(m));
@@ -176,13 +176,11 @@ function copyPhoto_(srcId, name) {
 }
 
 /* ---------- SAKEの登録 ---------- */
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function writeSake_(sh, idx, rec) {
-  if (idx < 0) { sh.appendRow(rec); idx = sh.getLastRow() - 1; } else sh.getRange(idx + 1, 1, 1, rec.length).setValues([rec]);
-  sh.getRange(idx + 1, 5, 1, 2).setNumberFormat('@').setValues([[rec[4], rec[5]]]);  // 日付は文字列として保存
+  if (idx < 0) sh.appendRow(rec); else sh.getRange(idx + 1, 1, 1, rec.length).setValues([rec]);
 }
 function saveSake_(m) {
-  if (!m || !m.name || !DATE_RE.test(m.start) || (m.end && (!DATE_RE.test(m.end) || m.end < m.start))) return {ok: false, error: 'invalid'};
+  if (!m || !m.name) return {ok: false, error: 'invalid'};
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = sakesSheet_();
@@ -191,9 +189,9 @@ function saveSake_(m) {
     const rows = sh.getDataRange().getValues();
     let idx = -1;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][0]) === id) { idx = i; break; }
-    const oldPhoto = idx < 0 ? '' : String(rows[idx][6] || '');
+    const oldPhoto = idx < 0 ? '' : String(rows[idx][5] || '');
     const photoId = m.photoData ? savePhoto_(m.photoData) : oldPhoto;
-    const rec = [id, String(m.name).slice(0, 80), String(m.nameEn || '').slice(0, 80), String(m.brewer || '').slice(0, 40), m.start, m.end || '',
+    const rec = [id, String(m.name).slice(0, 80), String(m.nameEn || '').slice(0, 80), String(m.brewer || '').slice(0, 40), m.status === 'next' ? 'next' : '',
       photoId, String(m.note || '').slice(0, 600), String(m.noteEn || '').slice(0, 1200), m.hidden ? 'TRUE' : ''];
     writeSake_(sh, idx, rec);
     return {ok: true};
@@ -231,15 +229,15 @@ function candidates_() {
   const have = readSakes_().map(function (m) { return m.id; });
   return {ok: true, items: list.filter(function (x) { return have.indexOf(x.key) < 0; }).map(function (x) { return {key: x.key, name: x.name, nameEn: x.nameEn, brewer: x.brewer, note: x.note, hasPhoto: !!x.srcPhoto}; })};
 }
-function importSake_(key, start, end) {
-  if (!key || !DATE_RE.test(start) || (end && (!DATE_RE.test(end) || end < start))) return {ok: false, error: 'invalid'};
+function importSake_(key, status) {
+  if (!key) return {ok: false, error: 'invalid'};
   let item;
   try { item = readMaster_().filter(function (x) { return x.key === key; })[0]; } catch (e) { return {ok: false, error: 'master'}; }
   if (!item) return {ok: false, error: 'not_found'};
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (readSakes_().some(function (m) { return m.id === key; })) return {ok: false, error: 'exists'};
-    writeSake_(sakesSheet_(), -1, [key, item.name.slice(0, 80), item.nameEn.slice(0, 80), item.brewer, start, end || '', copyPhoto_(item.srcPhoto, key), item.note.slice(0, 600), item.noteEn.slice(0, 1200), '']);
+    writeSake_(sakesSheet_(), -1, [key, item.name.slice(0, 80), item.nameEn.slice(0, 80), item.brewer, status === 'next' ? 'next' : '', copyPhoto_(item.srcPhoto, key), item.note.slice(0, 600), item.noteEn.slice(0, 1200), '']);
     return {ok: true};
   } finally { lock.releaseLock(); }
 }
