@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KOFUNE SAKE STAMP CARD</title>
+<style>
+:root{--bg:#f3f1ec;--ink:#1d2a33;--accent:#1f4e6b;--accent2:#b08a3e;--card:#fff;--mute:#8a7766;--line:#e6d8c0;--ok:#2f7d4f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 16px;text-align:center}
+header h1{margin:0;font-size:18px;letter-spacing:.05em}
+header small{opacity:.85;font-size:12px}
+main{max-width:640px;margin:0 auto;padding:16px}
+h2{font-size:15px;margin:22px 0 8px;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.card img.ph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#eee}
+.card .body{padding:12px 14px}
+.card .name{font-weight:700;font-size:17px}
+.card .period{color:var(--mute);font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--accent);color:#fff;margin-right:6px;vertical-align:middle}
+.tag.next{background:var(--accent2)}
+.tag.got{background:var(--ok)}
+.progress{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:16px}
+.bar{height:10px;background:#f0e4cc;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cell{aspect-ratio:1;border-radius:12px;border:2px dashed var(--line);background:#fffaf0;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:var(--mute);padding:3px;cursor:pointer}
+.cell.on{border:2px solid var(--accent);background:#fff}
+.cell.on img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
+.cell .stamp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--accent);transform:rotate(-12deg)}
+.cell .stamp b{border:3px double var(--accent);border-radius:50%;width:60%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7)}
+.cell.future{opacity:.5;cursor:default}
+.cell .lbl{position:relative;z-index:1;line-height:1.2}
+.cell.on .lbl{position:absolute;bottom:2px;left:2px;right:2px;background:rgba(255,255,255,.85);border-radius:4px;font-size:9px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+button.sub{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+button.danger{background:#fff;color:#b3261e;border:1px solid #b3261e}
+button.sm{padding:5px 10px;font-size:13px}
+button:disabled{opacity:.5}
+input,textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:4px 0 10px}
+label{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal .box{background:#fff;border-radius:16px;padding:20px;max-width:420px;width:100%;text-align:center;max-height:92vh;overflow:auto}
+.modal svg{width:100%;max-width:320px;height:auto}
+.pop{animation:pop .6s ease}
+@keyframes pop{0%{transform:scale(.3) rotate(-30deg);opacity:0}60%{transform:scale(1.2) rotate(8deg);opacity:1}100%{transform:scale(1) rotate(-10deg)}}
+.big-stamp{width:120px;height:120px;border-radius:50%;border:6px double var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;margin:10px auto;transform:rotate(-10deg)}
+.note{font-size:12px;color:var(--mute)}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:22px;letter-spacing:.1em;font-weight:700;background:#fffaf0;border:1px dashed var(--accent);border-radius:10px;padding:8px;text-align:center;margin:8px 0}
+.staffrow{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}
+.staffrow input[type=checkbox]{width:22px;height:22px;margin:0;flex:none}
+.staffrow img{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#eee;flex:none}
+.staffrow .t{flex:1;min-width:0}
+.staffrow .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lang{position:absolute;right:10px;top:10px;padding:3px 10px;font-size:12px;background:transparent;border:1px solid #fff}
+header{position:relative}
+.foot{text-align:center;margin:30px 0 10px;font-size:12px;color:var(--mute)}
+.foot a{color:var(--mute)}
+.err{background:#fdecea;border:1px solid #f5c2bd;border-radius:10px;padding:10px;margin:10px 0}
+@media print{header,.noprint{display:none!important}.modal{position:static;background:none}}
+</style>
+</head>
+<body>
+<header><button class="lang" id="lang"></button><h1>KOFUNE SAKE STAMP CARD</h1><small id="sub"></small></header>
+<main id="app"><p class="note">…</p></main>
+<script>/*QRLIB*/</script>
+<script>
+"use strict";
+/* ===== 設定 =====
+ API_URL にGoogle Apps ScriptのウェブアプリURLを入れると本番(共有サーバー)モード。
+ 空のままだと、この端末だけで動く試用モード(模擬サーバー)になります。 */
+const API_URL = '';
+
+/* ===== API層 ===== */
+const Api = {
+  async call(action, payload = {}) {
+    if (!API_URL) return Mock.call(action, payload);
+    const r = await fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action, ...payload})});
+    return r.json();
+  }
+};
+/* 試用モード: GAS(apps-script/Code.gs)と同じ検証を端末内で再現 */
+const Mock = {
+  K: 'kofune-mock-db-v1',
+  fresh() { return {sakes: [], cards: {}, tickets: {}, pass: 'kofune-test', sessions: {}}; },
+  db() { try { return JSON.parse(localStorage.getItem(this.K)) || this.fresh(); } catch (e) { return this.fresh(); } },
+  save(d) { localStorage.setItem(this.K, JSON.stringify(d)); },
+  CAND: [
+    {key: '直6', name: 'Pietà I : Armonia Bianca', nameEn: 'Pietà I : Armonia Bianca', brewer: 'Naoya Suga', note: '白桃と白茶、ジャスミンで表現しました。', hasPhoto: false},
+    {key: '睦3', name: 'NEW ENERGY SAKE', nameEn: 'NEW ENERGY SAKE', brewer: 'Mutsuhiro Ueda', note: 'カカオと生姜のスパイスが効いた限定SAKE。', hasPhoto: false}
+  ],
+  async call(action, p) {
+    const d = this.db(), t = today();
+    const staff = () => d.sessions[p.auth];
+    const need = f => staff() ? f() : {ok: false, error: 'auth'};
+    switch (action) {
+      case 'sakes': return {ok: true, sakes: d.sakes, today: t};
+      case 'register': { const c = newCode(); d.cards[c] = {}; this.save(d); return {ok: true, code: c}; }
+      case 'card': return d.cards[p.code] ? {ok: true, code: p.code, stamps: d.cards[p.code]} : {ok: false, error: 'not_found'};
+      case 'redeem': {
+        const c = d.cards[p.code], tk = d.tickets[p.token];
+        if (!c) return {ok: false, error: 'no_card'};
+        if (!tk || Date.now() > tk.exp) return {ok: false, error: 'expired'};
+        if (tk.card && tk.card !== p.code) return {ok: false, error: 'used'};
+        tk.card = p.code; const added = [], already = [];
+        tk.ids.forEach(id => { const m = d.sakes.find(x => x.id === id); if (!m || m.start > t) return; if (c[id]) already.push(m); else { c[id] = t; added.push(m); } });
+        this.save(d); return {ok: true, added, already, stamps: c};
+      }
+      case 'login': if (p.password !== d.pass) return {ok: false, error: 'bad_password'}; { const s = rnd() + rnd(); d.sessions[s] = 1; this.save(d); return {ok: true, auth: s}; }
+      case 'adminSakes': return need(() => ({ok: true, sakes: d.sakes}));
+      case 'saveSake': return need(() => {
+        const m = p.sake, i = d.sakes.findIndex(x => x.id === m.id);
+        const rec = {id: m.id, name: m.name, nameEn: m.nameEn || m.name, brewer: m.brewer || '', start: m.start, end: m.end || '', note: m.note || '', noteEn: m.noteEn || m.note || '', hidden: !!m.hidden, photo: m.photoData || (i < 0 ? '' : d.sakes[i].photo)};
+        i < 0 ? d.sakes.push(rec) : d.sakes[i] = rec; this.save(d); return {ok: true};
+      });
+      case 'candidates': return need(() => ({ok: true, items: this.CAND.filter(c => !d.sakes.some(s => s.id === c.key))}));
+      case 'importSake': return need(() => {
+        const c = this.CAND.find(x => x.key === p.key); if (!c) return {ok: false, error: 'not_found'};
+        d.sakes.push({id: c.key, name: c.name, nameEn: c.nameEn, brewer: c.brewer, start: p.start, end: p.end || '', note: c.note, noteEn: c.note, hidden: false, photo: ''}); this.save(d); return {ok: true};
+      });
+      case 'createTicket': return need(() => { const tok = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); d.tickets[tok] = {ids: p.ids, card: '', exp: Date.now() + 3 * 3600e3}; this.save(d); return {ok: true, token: tok, minutes: 180}; });
+      case 'changePass': return need(() => { d.pass = p.password; this.save(d); return {ok: true}; });
+    }
+    return {ok: false, error: 'unknown'};
+  }
+};
+
+/* ===== 共通 ===== */
+const $ = h => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => new Date().toLocaleDateString('sv-SE', {timeZone: 'Asia/Tokyo'});
+const fmt = s => { const [, m, d] = s.split('-'); return `${+m}/${+d}`; };
+const rnd = () => Math.random().toString(36).slice(2, 10);
+const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => AL[b % 32]).join('');
+const normCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const showCode = c => c.slice(0, 5) + '-' + c.slice(5);
+const app = document.getElementById('app');
+const sortSakes = ms => [...ms].sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+const ticketUrl = tok => `${location.origin}${location.pathname}?t=${tok}`;
+const qrSvg = text => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize: 8, margin: 2, scalable: true}); };
+const LS = {get: k => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v)};
+const isNow = (m, t) => m.start <= t && (!m.end || t <= m.end);
+function showModal(inner, noClose) {
+  const el = $(`<div class="modal"><div class="box">${inner}${noClose ? '' : `<p><button class="sub" data-close>${tr('close')}</button></p>`}</div></div>`);
+  el.onclick = e => { if (e.target === el || e.target.dataset.close !== undefined) el.remove(); };
+  document.body.appendChild(el); return el;
+}
+
+/* ===== 言語(お客さん画面は日本語/英語) ===== */
+const I18N = {
+  ja: {sub: '店頭で飲んだSAKEを集めよう', now: 'いま提供中', next: '次回予定', nowTag: '提供中', nextTag: '次回', got: 'スタンプ済',
+    noNow: '現在提供中のSAKEはありません。', noNext: '次回予定はまだ決まっていません。', count: n => `飲んだSAKE ${n}本`, of: n => `(全${n}本)`,
+    card: 'スタンプカード', how: 'KOFUNEの店頭で飲んだSAKEが、お会計のあとスタンプになります(ボトルの購入は対象外です)。お会計のときにスタッフがQRコードを出しますので、読み取ってください。過去に飲んだSAKEも、スタッフにお伝えください。',
+    reward: '特典は準備中です。', save: 'カードの保存・引き継ぎ', yourCode: 'あなたの復元コード', codeNote: 'スマホの変更やブラウザのデータ削除でスタンプが見えなくなったら、このコードを入力すると戻せます。スクリーンショットかメモで保存してください。',
+    noCode: '最初のスタンプを押すと、復元コードが発行されます。', restore: 'コードを入力して復元', restoreTitle: 'カードを復元', restoreGo: '復元する', notFound: 'そのコードは見つかりませんでした', restored: '✅ カードを復元しました。',
+    staff: 'スタッフ用', close: '閉じる', netErr: '通信できませんでした。電波の良い場所でもう一度お試しください。', notYet: 'まだスタンプがありません。', stamped: d => `✅ スタンプ済み (${d})`,
+    added: n => `${n}件のスタンプを押しました！`, already: '押印済み', allAlready: '✅ このSAKEはすべて押印済みです。', expired: '⚠️ このQRコードは有効期限が切れています。スタッフにもう一度お声がけください。', used: '⚠️ このQRコードは別のカードで使われています。', invalid: '⚠️ このQRコードは無効です。', saveCode: '画面の下に復元コードがあります。保存しておくと安心です。'},
+  en: {sub: 'Collect the SAKE you enjoy at KOFUNE', now: 'Now serving', next: 'Coming soon', nowTag: 'Now', nextTag: 'Next', got: 'Stamped',
+    noNow: 'No SAKE is being served right now.', noNext: 'The next SAKE has not been decided yet.', count: n => `SAKE tasted: ${n}`, of: n => `(of ${n})`,
+    card: 'Stamp card', how: 'SAKE you drink at KOFUNE becomes a stamp after you pay (bottle purchases do not count). Our staff will show you a QR code at checkout. Please scan it. For SAKE you had before, just tell our staff.',
+    reward: 'A reward is coming soon.', save: 'Save / transfer your card', yourCode: 'Your recovery code', codeNote: 'If your stamps disappear after changing phones or clearing browser data, enter this code to get them back. Please save it as a screenshot or a note.',
+    noCode: 'Your recovery code appears after your first stamp.', restore: 'Restore with a code', restoreTitle: 'Restore your card', restoreGo: 'Restore', notFound: 'That code was not found.', restored: '✅ Your card has been restored.',
+    staff: 'Staff', close: 'Close', netErr: 'Could not connect. Please try again with a better signal.', notYet: 'No stamp yet.', stamped: d => `✅ Stamped (${d})`,
+    added: n => `${n} stamp(s) added!`, already: 'Already stamped', allAlready: '✅ All of these were already stamped.', expired: '⚠️ This QR code has expired. Please ask our staff again.', used: '⚠️ This QR code was used by another card.', invalid: '⚠️ This QR code is not valid.', saveCode: 'Your recovery code is at the bottom of the page. Please save it.'}
+};
+let LANG = LS.get('lang') || (/^ja/.test(navigator.language) ? 'ja' : 'en');
+const tr = k => I18N[LANG][k];
+const sname = m => LANG === 'en' ? (m.nameEn || m.name) : m.name;
+const snote = m => LANG === 'en' ? (m.noteEn || m.note) : m.note;
+const period = m => m.end ? `${fmt(m.start)} 〜 ${fmt(m.end)}` : `${fmt(m.start)} 〜`;
+document.getElementById('lang').onclick = () => { LANG = LANG === 'ja' ? 'en' : 'ja'; LS.set('lang', LANG); route(); };
+const netErr = () => `<div class="err">${tr('netErr')}</div>`;
+const box = x => `<div class="card"><div class="body">${x}</div></div>`;
+
+/* ===== お客さんのカード(復元コード) ===== */
+let cardCode = null;
+async function loadCard() {
+  const q = new URLSearchParams(location.search);
+  const c = normCode(q.get('c') || '') || LS.get('stamp-code');
+  if (!c) return null;
+  const r = await Api.call('card', {code: c});
+  if (r.ok) { cardCode = c; LS.set('stamp-code', c); return r.stamps; }
+  if (r.error === 'not_found') localStorage.removeItem('stamp-code');
+  return null;
+}
+async function ensureCard() {
+  if (cardCode) return;
+  const r = await Api.call('register'); cardCode = r.code; LS.set('stamp-code', cardCode);
+}
+function syncUrl() { if (cardCode) history.replaceState(null, '', `${location.pathname}?c=${cardCode}`); }
+
+/* ===== お客さん画面 ===== */
+async function renderCustomer(flash) {
+  document.getElementById('lang').textContent = LANG === 'ja' ? 'EN' : '日本語';
+  document.getElementById('sub').textContent = tr('sub');
+  let sakes, my = {}, t = today();
+  try {
+    const r = await Api.call('sakes'); sakes = sortSakes(r.sakes); t = r.today || t;
+    LS.set('sakes-cache', JSON.stringify(r));
+    my = await loadCard() || {};
+  } catch (e) {
+    const c = LS.get('sakes-cache'); if (!c) { app.innerHTML = netErr(); return; }
+    sakes = sortSakes(JSON.parse(c).sakes); flash = (flash || '') + netErr();
+  }
+  syncUrl();
+  const shown = sakes.filter(m => !m.hidden || my[m.id]);          // 非表示でも、飲んだ分は残す
+  const cur = shown.filter(m => isNow(m, t) && !m.hidden), next = sakes.filter(m => m.start > t && !m.hidden);
+  const got = shown.filter(m => my[m.id]).length, total = shown.filter(m => m.start <= t).length;
+  let h = flash || '';
+  h += `<h2>${tr('now')}</h2>` + (cur.length ? cur.map(m => sakeCard(m, 'now', my)).join('') : `<p class="note">${tr('noNow')}</p>`);
+  h += `<h2>${tr('next')}</h2>` + (next.length ? next.map(m => sakeCard(m, 'next', my)).join('') : `<p class="note">${tr('noNext')}</p>`);
+  const pct = total ? Math.round(got / total * 100) : 0;
+  h += `<div class="progress"><b>${tr('count')(got)}</b><span class="note"> ${tr('of')(total)}</span><div class="bar"><i style="width:${pct}%"></i></div><div class="note">${tr('reward')}</div></div><h2>${tr('card')}</h2><div class="grid">`;
+  h += shown.map(m => {
+    const on = my[m.id], future = m.start > t;
+    return `<div class="cell ${on ? 'on' : ''} ${future ? 'future' : ''}" data-id="${esc(m.id)}">${on && m.photo ? `<img src="${esc(m.photo)}" alt="">` : ''}${on ? '<div class="stamp"><b>済</b></div>' : ''}<span class="lbl">${esc(sname(m))}<br>${fmt(m.start)}</span></div>`;
+  }).join('') + '</div>';
+  h += `<p class="note">${tr('how')}</p>`;
+  h += `<h2>${tr('save')}</h2><div class="card"><div class="body">${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div><p class="note">${tr('codeNote')}</p>` : `<p class="note">${tr('noCode')}</p>`}<button class="sub sm" id="restore">${tr('restore')}</button></div></div>`;
+  h += `<div class="foot"><a href="#staff">${tr('staff')}</a></div>`;
+  app.innerHTML = h;
+  document.getElementById('restore').onclick = () => {
+    const el = showModal(`<h3>${tr('restoreTitle')}</h3><input id="rc" placeholder="XXXXX-XXXXX" autocapitalize="characters"><button id="rgo">${tr('restoreGo')}</button>`);
+    el.querySelector('#rgo').onclick = async () => {
+      const c = normCode(el.querySelector('#rc').value);
+      const r = await Api.call('card', {code: c});
+      if (!r.ok) return alert(tr('notFound'));
+      LS.set('stamp-code', c); history.replaceState(null, '', location.pathname); el.remove(); renderCustomer(box(tr('restored')));
+    };
+  };
+  app.querySelectorAll('.cell:not(.future)').forEach(c => c.onclick = () => {
+    const m = shown.find(x => x.id === c.dataset.id);
+    showModal(`<h3>${esc(sname(m))}</h3>${m.photo ? `<img style="width:100%;border-radius:10px" src="${esc(m.photo)}">` : ''}${m.brewer ? `<p class="note">${esc(m.brewer)}</p>` : ''}<p>${my[m.id] ? tr('stamped')(my[m.id]) : tr('notYet')}</p>${snote(m) ? `<p>${esc(snote(m))}</p>` : ''}`);
+  });
+}
+function sakeCard(m, kind, my) {
+  return `<div class="card">${m.photo ? `<img class="ph" src="${esc(m.photo)}" alt="${esc(sname(m))}">` : ''}<div class="body"><span class="tag ${kind === 'next' ? 'next' : ''}">${kind === 'now' ? tr('nowTag') : tr('nextTag')}</span>${my[m.id] ? `<span class="tag got">${tr('got')}</span>` : ''}<div class="name">${esc(sname(m))}</div><div class="period">${period(m)}${m.brewer ? ' ・ ' + esc(m.brewer) : ''}</div>${snote(m) ? `<div class="note">${esc(snote(m))}</div>` : ''}</div></div>`;
+}
+
+/* ===== 会計後のQR読み取り(選ばれたSAKEがまとめて押される) ===== */
+async function handleTicket(token) {
+  history.replaceState(null, '', location.pathname);
+  let flash;
+  try {
+    await loadCard(); await ensureCard();
+    const r = await Api.call('redeem', {code: cardCode, token});
+    if (r.ok && r.added.length) flash = box(`<div style="text-align:center"><div class="big-stamp pop">済</div><b>${tr('added')(r.added.length)}</b><p>${r.added.map(m => esc(sname(m))).join('<br>')}</p>${r.already.length ? `<p class="note">${tr('already')}: ${r.already.map(m => esc(sname(m))).join(', ')}</p>` : ''}<p class="note">${tr('saveCode')}</p></div>`);
+    else if (r.ok) flash = box(tr('allAlready'));
+    else if (r.error === 'expired') flash = box(tr('expired'));
+    else if (r.error === 'used') flash = box(tr('used'));
+    else flash = box(tr('invalid'));
+  } catch (e) { flash = netErr(); }
+  renderCustomer(flash);
+}
+
+/* ===== スタッフ画面(日本語のみ) ===== */
+let auth = sessionStorage.getItem('staff-auth');
+const picked = new Set();
+async function renderStaff() {
+  document.getElementById('lang').style.display = 'none';
+  document.getElementById('sub').textContent = 'スタッフ用管理画面';
+  if (!auth) {
+    app.innerHTML = '<h2>スタッフログイン</h2><label>パスワード</label><input id="pw" type="password" autocomplete="current-password"><button id="login">ログイン</button> <button class="sub" onclick="location.hash=\'\'">戻る</button>';
+    document.getElementById('login').onclick = async () => {
+      try { const r = await Api.call('login', {password: document.getElementById('pw').value}); if (!r.ok) return alert(r.error === 'locked' ? '少し待ってからお試しください' : 'パスワードが違います'); auth = r.auth; sessionStorage.setItem('staff-auth', auth); renderStaff(); } catch (e) { alert('通信できませんでした'); }
+    };
+    return;
+  }
+  let sakes;
+  try { const r = await Api.call('adminSakes', {auth}); if (!r.ok) { auth = null; sessionStorage.removeItem('staff-auth'); return renderStaff(); } sakes = sortSakes(r.sakes).reverse(); } catch (e) { app.innerHTML = netErr(); return; }
+  const t = today();
+  [...picked].forEach(id => { if (!sakes.some(m => m.id === id)) picked.delete(id); });
+  let h = `<h2>会計後のQR</h2><p class="note">お客さんが飲んだSAKEにチェックを入れて「QRを作る」を押すと、そのSAKEのスタンプがまとめて押せるQRが出ます。過去のSAKEも選べます。</p><div class="row noprint"><button id="mkqr">QRを作る (${picked.size}件)</button><button class="sub" id="clr">選択を解除</button></div>`;
+  h += `<h2>SAKE一覧 (${sakes.length}件)</h2><div class="row noprint"><button class="sub" id="imp">最強DBから取り込む</button><button class="sub" id="add">＋ 手で追加</button></div><p></p>`;
+  if (!sakes.length) h += '<p class="note">まだSAKEがありません。「最強DBから取り込む」から登録してください。</p>';
+  h += sakes.map(m => {
+    const st = m.hidden ? '非表示' : m.start > t ? '予定' : isNow(m, t) ? '提供中' : '提供終了';
+    return `<div class="staffrow" data-id="${esc(m.id)}"><input type="checkbox" data-act="pick" ${picked.has(m.id) ? 'checked' : ''} ${m.start > t ? 'disabled' : ''}>${m.photo ? `<img src="${esc(m.photo)}">` : '<img>'}<div class="t"><b>${esc(m.name)}</b><span class="note">${st}・${period(m)}</span></div><button class="sm sub" data-act="edit">編集</button></div>`;
+  }).join('');
+  h += '<h2>設定</h2><div class="row"><button class="sub" id="pwchg">パスワード変更</button><button class="sub" id="logout">ログアウト</button><button class="sub" onclick="location.hash=\'\'">お客さん画面</button></div>';
+  if (!API_URL) h += '<p class="note">※ 試用モードです。データはこの端末内だけに保存されます。(試用のパスワード: kofune-test)</p>';
+  app.innerHTML = h;
+  document.getElementById('add').onclick = () => editSake(null);
+  document.getElementById('imp').onclick = importDialog;
+  document.getElementById('clr').onclick = () => { picked.clear(); renderStaff(); };
+  document.getElementById('mkqr').onclick = makeTicket;
+  app.querySelectorAll('.staffrow').forEach(r => r.onclick = e => {
+    const a = e.target.dataset.act; if (!a) return;
+    if (a === 'pick') { e.target.checked ? picked.add(r.dataset.id) : picked.delete(r.dataset.id); document.getElementById('mkqr').textContent = `QRを作る (${picked.size}件)`; return; }
+    editSake(sakes.find(x => x.id === r.dataset.id));
+  });
+  document.getElementById('pwchg').onclick = async () => { const p = prompt('新しいパスワード(8文字以上)'); if (!p || p.length < 8) return p && alert('8文字以上にしてください'); const r = await Api.call('changePass', {auth, password: p}); alert(r.ok ? '変更しました' : '変更できませんでした'); };
+  document.getElementById('logout').onclick = () => { auth = null; sessionStorage.removeItem('staff-auth'); renderStaff(); };
+}
+async function makeTicket() {
+  if (!picked.size) return alert('飲んだSAKEを選んでください');
+  const ids = [...picked];
+  try {
+    const r = await Api.call('createTicket', {auth, ids});
+    if (!r.ok) return alert('QRを作れませんでした');
+    const names = [...app.querySelectorAll('.staffrow')].filter(x => picked.has(x.dataset.id)).map(x => esc(x.querySelector('b').textContent));
+    showModal(`<h3>お客さん用QR</h3><p class="note">${names.join('、')}</p><div>${qrSvg(ticketUrl(r.token))}</div><p class="note">お客さんのスマホカメラで読み取ると、上のSAKEのスタンプがまとめて押されます。有効 ${r.minutes / 60} 時間・1枚のカードだけ使えます。</p>`);
+    picked.clear(); renderStaff();
+  } catch (e) { alert('通信できませんでした'); }
+}
+async function importDialog() {
+  const el = showModal('<h3>最強DBから取り込む</h3><p class="note">読み込み中…</p>');
+  let r; try { r = await Api.call('candidates', {auth}); } catch (e) { r = null; }
+  const box_ = el.querySelector('.box');
+  if (!r || !r.ok) { box_.innerHTML = '<h3>最強DBから取り込む</h3><div class="err">読み込めませんでした。最強DBへのアクセス権を確認してください。</div><p><button class="sub" data-close>閉じる</button></p>'; return; }
+  box_.innerHTML = `<h3>最強DBから取り込む</h3><div style="text-align:left"><label>提供開始日</label><input id="i-start" type="date" value="${today()}"><label>提供終了日(任意)</label><input id="i-end" type="date"></div>` +
+    (r.items.length ? r.items.map(c => `<div class="staffrow" style="text-align:left"><div class="t"><b>${esc(c.name)}</b><span class="note">${esc(c.brewer)}${c.hasPhoto ? '' : '・写真なし'}</span></div><button class="sm" data-key="${esc(c.key)}">取り込む</button></div>`).join('') : '<p class="note">取り込める新しいSAKEはありません。</p>') + '<p><button class="sub" data-close>閉じる</button></p>';
+  box_.querySelectorAll('button[data-key]').forEach(b => b.onclick = async () => {
+    const start = box_.querySelector('#i-start').value, end = box_.querySelector('#i-end').value;
+    if (!start) return alert('提供開始日を入れてください');
+    if (end && end < start) return alert('終了日が開始日より前です');
+    b.disabled = true;
+    const x = await Api.call('importSake', {auth, key: b.dataset.key, start, end});
+    if (x.ok) { b.textContent = '取り込みました'; renderStaff(); } else { alert('取り込めませんでした'); b.disabled = false; }
+  });
+}
+function editSake(m) {
+  const isNew = !m; m = m || {id: 'x' + rnd() + rnd(), name: '', nameEn: '', brewer: '', start: today(), end: '', photo: '', note: '', noteEn: '', hidden: false};
+  const el = showModal(`<h3>${isNew ? 'SAKEを追加' : 'SAKEを編集'}</h3><div style="text-align:left"><label>名前(日本語)</label><input id="f-name" value="${esc(m.name)}"><label>名前(英語)</label><input id="f-nameEn" value="${esc(m.nameEn)}"><label>醸造家</label><input id="f-brewer" value="${esc(m.brewer)}"><div class="row"><div><label>提供開始日</label><input id="f-start" type="date" value="${m.start}"></div><div><label>提供終了日(任意)</label><input id="f-end" type="date" value="${m.end}"></div></div><label>写真</label><input id="f-photo" type="file" accept="image/*"><img id="f-prev" style="width:100%;border-radius:10px;${m.photo ? '' : 'display:none'}" src="${esc(m.photo)}"><label>説明(日本語)</label><textarea id="f-note" rows="3">${esc(m.note)}</textarea><label>説明(英語)</label><textarea id="f-noteEn" rows="3">${esc(m.noteEn)}</textarea><label><input type="checkbox" id="f-hidden" style="width:auto" ${m.hidden ? 'checked' : ''}> お客さん画面に出さない(飲んだ人のカードには残ります。QRも使えます)</label></div><div class="row"><button id="f-save">保存</button></div>`);
+  let photoData = '';
+  el.querySelector('#f-photo').onchange = async e => { const f = e.target.files[0]; if (!f) return; photoData = await resizeImg(f, 800); const p = el.querySelector('#f-prev'); p.src = photoData; p.style.display = ''; };
+  el.querySelector('#f-save').onclick = async ev => {
+    const v = id => el.querySelector('#f-' + id).value.trim();
+    const sake = {id: m.id, name: v('name'), nameEn: v('nameEn'), brewer: v('brewer'), start: v('start'), end: v('end'), note: v('note'), noteEn: v('noteEn'), hidden: el.querySelector('#f-hidden').checked, photoData};
+    if (!sake.name || !sake.start) return alert('名前と提供開始日は必須です');
+    if (sake.end && sake.end < sake.start) return alert('終了日が開始日より前です');
+    ev.target.disabled = true;
+    try { const r = await Api.call('saveSake', {auth, sake}); if (!r.ok) throw 0; el.remove(); renderStaff(); }
+    catch (e) { alert('保存できませんでした'); ev.target.disabled = false; }
+  };
+}
+function resizeImg(file, max) {
+  return new Promise(res => { const img = new Image(); img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); }; img.src = URL.createObjectURL(file); });
+}
+
+/* ===== ルーティング ===== */
+function route() {
+  const q = new URLSearchParams(location.search);
+  document.getElementById('lang').style.display = '';
+  if (location.hash === '#staff') return renderStaff();
+  if (q.get('t')) return handleTicket(q.get('t'));
+  renderCustomer();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

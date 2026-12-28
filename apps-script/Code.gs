@@ -1,0 +1,245 @@
+/**
+ * KOFUNE SAKE スタンプカード バックエンド (Google Apps Script)
+ * 紐づけたスプレッドシートに3シート(sakes / cards / stamps)を自動作成します。
+ * スタッフのパスワードは スクリプトプロパティ STAFF_PASS に設定してください(HTMLには含めません)。
+ * 最強DBの読み取り用に、スクリプトプロパティ MASTER_DB_ID(省略時は既定のID)を使います。
+ * ウェブアプリとしてデプロイ: 実行ユーザー=自分 / アクセス=全員
+ */
+const TZ = 'Asia/Tokyo';
+const SESSION_SEC = 6 * 60 * 60;   // CacheServiceの上限
+const TICKET_SEC = 3 * 60 * 60;    // 会計後のQRの有効時間
+const DEFAULT_MASTER_DB_ID = '1_UTDgCsjlZcGayWwqxPAqiVso3IDqJWZEwxW54ILOdU';
+const DEFAULT_MENU_MASTER_ID = '1wfXNVlI9ALLiHmdttbk2uPoLmdvzqddP0x3Uui7a5fY';
+const BREWERS = ['睦', '直', '開'];  // 取り込み対象の醸造家(自社SAKEのみ)
+
+function doPost(e) {
+  let out;
+  try {
+    const p = JSON.parse(e.postData.contents);
+    out = route_(p);
+  } catch (err) {
+    out = {ok: false, error: 'server'};
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() {
+  return ContentService.createTextOutput('kofune stamp api').setMimeType(ContentService.MimeType.TEXT);
+}
+
+function route_(p) {
+  const pub = ['sakes', 'register', 'card', 'redeem', 'login'];
+  if (pub.indexOf(p.action) < 0 && !isStaff_(p.auth)) return {ok: false, error: 'auth'};
+  switch (p.action) {
+    case 'sakes': return {ok: true, today: today_(), sakes: readSakes_().map(publicSake_)};
+    case 'register': return register_();
+    case 'card': return card_(String(p.code || ''));
+    case 'redeem': return redeem_(String(p.code || ''), String(p.token || ''));
+    case 'login': return login_(String(p.password || ''));
+    case 'adminSakes': return {ok: true, sakes: readSakes_().map(publicSake_)};
+    case 'saveSake': return saveSake_(p.sake);
+    case 'candidates': return candidates_();
+    case 'importSake': return importSake_(String(p.key || ''), String(p.start || ''), String(p.end || ''));
+    case 'createTicket': return createTicket_(p.ids);
+    case 'changePass': return changePass_(String(p.password || ''));
+  }
+  return {ok: false, error: 'unknown'};
+}
+
+/* ---------- ユーティリティ ---------- */
+function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function sheet_(name, header) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(header); sh.setFrozenRows(1); }
+  return sh;
+}
+const SAKE_HEAD = ['id', 'name', 'nameEn', 'brewer', 'start', 'end', 'photoId', 'note', 'noteEn', 'hidden'];
+function sakesSheet_() { return sheet_('sakes', SAKE_HEAD); }
+function cardsSheet_() { return sheet_('cards', ['code', 'created']); }
+function stampsSheet_() { return sheet_('stamps', ['code', 'sakeId', 'date']); }
+function cell_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v == null ? '' : v); }
+function readSakes_() {
+  const rows = sakesSheet_().getDataRange().getValues().slice(1);
+  return rows.filter(function (r) { return r[0]; }).map(function (r) {
+    return {id: String(r[0]), name: String(r[1]), nameEn: String(r[2] || ''), brewer: String(r[3] || ''), start: cell_(r[4]), end: cell_(r[5]),
+      photoId: String(r[6] || ''), note: String(r[7] || ''), noteEn: String(r[8] || ''), hidden: r[9] === true || String(r[9]) === 'TRUE' || String(r[9]) === '1'};
+  });
+}
+function photoUrl_(id) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w800' : ''; }
+function publicSake_(m) {
+  return {id: m.id, name: m.name, nameEn: m.nameEn || m.name, brewer: m.brewer, start: m.start, end: m.end, note: m.note, noteEn: m.noteEn || m.note, photo: photoUrl_(m.photoId), hidden: m.hidden};
+}
+function randHex_(n) { let s = ''; while (s.length < n) s += Utilities.getUuid().replace(/-/g, ''); return s.slice(0, n); }
+function prop_(k, d) { return PropertiesService.getScriptProperties().getProperty(k) || d; }
+
+/* ---------- お客さん ---------- */
+const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode_() { let c = ''; for (let i = 0; i < 10; i++) c += AL.charAt(Math.floor(Math.random() * 32)); return c; }
+function register_() {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const code = newCode_();
+    cardsSheet_().appendRow([code, new Date()]);
+    return {ok: true, code: code};
+  } finally { lock.releaseLock(); }
+}
+function cardExists_(code) {
+  if (!/^[A-Z2-9]{10}$/.test(code)) return false;
+  return !!cardsSheet_().createTextFinder(code).matchEntireCell(true).findNext();
+}
+function stampsOf_(code) {
+  const out = {};
+  stampsSheet_().getDataRange().getValues().slice(1).forEach(function (r) { if (String(r[0]) === code) out[String(r[1])] = cell_(r[2]); });
+  return out;
+}
+function card_(code) {
+  if (!cardExists_(code)) return {ok: false, error: 'not_found'};
+  return {ok: true, code: code, stamps: stampsOf_(code)};
+}
+/* 会計後のQR(1回分)を読み取ると、選ばれたSAKEのスタンプがまとめて押される */
+function redeem_(code, token) {
+  if (!cardExists_(code)) return {ok: false, error: 'no_card'};
+  if (!/^[0-9a-f]{24}$/.test(token)) return {ok: false, error: 'invalid_qr'};
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const raw = cache.get('tk_' + token);
+    if (!raw) return {ok: false, error: 'expired'};
+    const tk = JSON.parse(raw);
+    if (tk.card && tk.card !== code) return {ok: false, error: 'used'};
+    if (!tk.card) { tk.card = code; cache.put('tk_' + token, JSON.stringify(tk), TICKET_SEC); }
+    const sakes = readSakes_(), t = today_(), st = stampsOf_(code), added = [], already = [];
+    tk.ids.forEach(function (id) {
+      const m = sakes.filter(function (x) { return x.id === id; })[0];
+      if (!m || m.start > t) return;
+      if (st[id]) { already.push(publicSake_(m)); return; }
+      stampsSheet_().appendRow([code, id, t]);
+      st[id] = t; added.push(publicSake_(m));
+    });
+    return {ok: true, added: added, already: already, stamps: st};
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- スタッフ ---------- */
+function login_(password) {
+  const pass = PropertiesService.getScriptProperties().getProperty('STAFF_PASS');
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('fails') || 0);   // 総当たり対策: 失敗が続いたら1分間ロック
+  if (fails >= 5) return {ok: false, error: 'locked'};
+  if (!pass || password !== pass) { cache.put('fails', String(fails + 1), 60); return {ok: false, error: 'bad_password'}; }
+  const token = randHex_(40);
+  cache.put('sess_' + token, '1', SESSION_SEC);
+  return {ok: true, auth: token};
+}
+function isStaff_(auth) { return !!auth && !!CacheService.getScriptCache().get('sess_' + String(auth)); }
+function changePass_(password) {
+  if (password.length < 8) return {ok: false, error: 'weak'};
+  PropertiesService.getScriptProperties().setProperty('STAFF_PASS', password);
+  return {ok: true};
+}
+function createTicket_(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 30) return {ok: false, error: 'invalid'};
+  const valid = readSakes_().map(function (m) { return m.id; });
+  const use = ids.map(String).filter(function (id) { return valid.indexOf(id) >= 0; });
+  if (!use.length) return {ok: false, error: 'invalid'};
+  const token = randHex_(24);
+  CacheService.getScriptCache().put('tk_' + token, JSON.stringify({ids: use, card: ''}), TICKET_SEC);
+  return {ok: true, token: token, minutes: TICKET_SEC / 60};
+}
+
+/* ---------- 写真 ---------- */
+function photoFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PHOTO_FOLDER');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder('KOFUNEスタンプカード写真');
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  props.setProperty('PHOTO_FOLDER', f.getId());
+  return f;
+}
+function savePhoto_(dataUrl) {
+  const m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(dataUrl || '');
+  if (!m) return '';
+  const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'sake-' + Date.now() + '.jpg');
+  const file = photoFolder_().createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file.getId();
+}
+/* 最強DBの画像(非公開)をアプリ用フォルダにコピーして公開リンク化。元のファイルは公開しない */
+function copyPhoto_(srcId, name) {
+  if (!srcId) return '';
+  try {
+    const copy = DriveApp.getFileById(srcId).makeCopy('sake-' + name, photoFolder_());
+    copy.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return copy.getId();
+  } catch (e) { return ''; }
+}
+
+/* ---------- SAKEの登録 ---------- */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function writeSake_(sh, idx, rec) {
+  if (idx < 0) { sh.appendRow(rec); idx = sh.getLastRow() - 1; } else sh.getRange(idx + 1, 1, 1, rec.length).setValues([rec]);
+  sh.getRange(idx + 1, 5, 1, 2).setNumberFormat('@').setValues([[rec[4], rec[5]]]);  // 日付は文字列として保存
+}
+function saveSake_(m) {
+  if (!m || !m.name || !DATE_RE.test(m.start) || (m.end && (!DATE_RE.test(m.end) || m.end < m.start))) return {ok: false, error: 'invalid'};
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = sakesSheet_();
+    const id = String(m.id).replace(/[^\w\u3040-\u30ff\u4e00-\u9fff-]/g, '').slice(0, 40);
+    if (!id) return {ok: false, error: 'invalid'};
+    const rows = sh.getDataRange().getValues();
+    let idx = -1;
+    for (let i = 1; i < rows.length; i++) if (String(rows[i][0]) === id) { idx = i; break; }
+    const oldPhoto = idx < 0 ? '' : String(rows[idx][6] || '');
+    const photoId = m.photoData ? savePhoto_(m.photoData) : oldPhoto;
+    const rec = [id, String(m.name).slice(0, 80), String(m.nameEn || '').slice(0, 80), String(m.brewer || '').slice(0, 40), m.start, m.end || '',
+      photoId, String(m.note || '').slice(0, 600), String(m.noteEn || '').slice(0, 1200), m.hidden ? 'TRUE' : ''];
+    writeSake_(sh, idx, rec);
+    return {ok: true};
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- 最強DBからの取り込み ---------- */
+function readMaster_() {
+  const sh = SpreadsheetApp.openById(prop_('MASTER_DB_ID', DEFAULT_MASTER_DB_ID)).getSheetByName('Products');
+  const v = sh.getDataRange().getValues(), h = v[0].map(String);
+  const c = function (n) { return h.indexOf(n); };
+  const ix = {id: c('商品ID'), name: c('商品名'), brewer: c('醸造家'), cap: c('容量(ml)'), note: c('商品説明'), img: c('画像URL')};
+  const menu = {};
+  try {  // 英語名・英語説明・日本語名は、あればメニューマスターから補う(読むだけ)
+    const mv = SpreadsheetApp.openById(prop_('MENU_MASTER_ID', DEFAULT_MENU_MASTER_ID)).getSheetByName('items').getDataRange().getValues();
+    const mh = mv[0].map(String), g = function (n) { return mh.indexOf(n); };
+    mv.slice(1).forEach(function (r) { if (r[g('product_id')]) menu[String(r[g('product_id')])] = {name: String(r[g('name')] || ''), nameEn: String(r[g('name_en')] || ''), noteEn: String(r[g('description_en')] || '')}; });
+  } catch (e) {}
+  const out = [];
+  v.slice(1).forEach(function (r) {
+    const pid = String(r[ix.id] || '');
+    if (!pid || String(r[ix.cap]) !== '750' || BREWERS.indexOf(String(r[ix.brewer])) < 0) return;
+    const note = String(r[ix.note] || '').trim();
+    if (!note) return;  // 説明文がまだ無い銘柄は候補に出さない
+    const full = String(r[ix.name] || ''), by = / by (.+)$/.exec(full), mm = menu[pid] || {};
+    const img = /\/d\/([^\/?]+)/.exec(String(r[ix.img] || ''));
+    out.push({key: pid.split('_')[0], name: mm.name || full.replace(/ by .+$/, ''), nameEn: mm.nameEn || full.replace(/ by .+$/, ''),
+      brewer: by ? by[1] : '', note: note, noteEn: mm.noteEn || '', srcPhoto: img ? img[1] : ''});
+  });
+  return out;
+}
+function candidates_() {
+  let list;
+  try { list = readMaster_(); } catch (e) { return {ok: false, error: 'master'}; }
+  const have = readSakes_().map(function (m) { return m.id; });
+  return {ok: true, items: list.filter(function (x) { return have.indexOf(x.key) < 0; }).map(function (x) { return {key: x.key, name: x.name, nameEn: x.nameEn, brewer: x.brewer, note: x.note, hasPhoto: !!x.srcPhoto}; })};
+}
+function importSake_(key, start, end) {
+  if (!key || !DATE_RE.test(start) || (end && (!DATE_RE.test(end) || end < start))) return {ok: false, error: 'invalid'};
+  let item;
+  try { item = readMaster_().filter(function (x) { return x.key === key; })[0]; } catch (e) { return {ok: false, error: 'master'}; }
+  if (!item) return {ok: false, error: 'not_found'};
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (readSakes_().some(function (m) { return m.id === key; })) return {ok: false, error: 'exists'};
+    writeSake_(sakesSheet_(), -1, [key, item.name.slice(0, 80), item.nameEn.slice(0, 80), item.brewer, start, end || '', copyPhoto_(item.srcPhoto, key), item.note.slice(0, 600), item.noteEn.slice(0, 1200), '']);
+    return {ok: true};
+  } finally { lock.releaseLock(); }
+}
