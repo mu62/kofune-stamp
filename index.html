@@ -2404,6 +2404,7 @@ const Mock = {
     const staff = () => d.sessions[p.auth];
     const need = f => staff() ? f() : {ok: false, error: 'auth'};
     switch (action) {
+      case 'home': return {ok: true, sakes: d.sakes, today: t, card: p.code ? (d.cards[p.code] ? {ok: true, code: p.code, stamps: d.cards[p.code]} : {ok: false, error: 'not_found'}) : null};
       case 'sakes': return {ok: true, sakes: d.sakes, today: t};
       case 'register': { const c = newCode(); d.cards[c] = {}; this.save(d); return {ok: true, code: c}; }
       case 'card': return d.cards[p.code] ? {ok: true, code: p.code, stamps: d.cards[p.code]} : {ok: false, error: 'not_found'};
@@ -2496,15 +2497,12 @@ const box = x => `<div class="card"><div class="body">${x}</div></div>`;
 
 /* ===== お客さんのカード(復元コード) ===== */
 let cardCode = null;
-async function loadCard() {
+function savedCode() {
   const q = new URLSearchParams(location.search);
-  const c = normCode(q.get('c') || '') || LS.get('stamp-code');
-  if (!c) return null;
-  const r = await Api.call('card', {code: c});
-  if (r.ok) { cardCode = c; LS.set('stamp-code', c); return r.stamps; }
-  if (r.error === 'not_found') localStorage.removeItem('stamp-code');
-  return null;
+  return normCode(q.get('c') || '') || LS.get('stamp-code') || '';
 }
+/* 前回の表示内容を覚えておき、次に開いたときはまずそれをすぐ出して、最新の内容は裏で取りに行く */
+const homeCache = {get() { try { return JSON.parse(LS.get('home-cache')); } catch (e) { return null; } }, set(v) { try { LS.set('home-cache', JSON.stringify(v)); } catch (e) {} }};
 async function ensureCard() {
   if (cardCode) return;
   const r = await Api.call('register'); cardCode = r.code; LS.set('stamp-code', cardCode);
@@ -2516,15 +2514,23 @@ async function renderCustomer(flash) {
   document.getElementById('lang').textContent = LANG === 'ja' ? 'EN' : '日本語';
   document.getElementById('hbar').style.display = '';
   document.getElementById('sub').textContent = tr('sub');
-  let sakes, my = {}, t = today();
+  const code = savedCode(), cache = homeCache.get();
+  let view = null;
+  if (cache && cache.code === code && cache.sakes) { view = cache; cardCode = code || null; drawCustomer(view, flash); }   // まず前回の内容をすぐ表示
   try {
-    const r = await Api.call('sakes'); sakes = sortSakes(r.sakes); t = r.today || t;
-    LS.set('sakes-cache', JSON.stringify(r));
-    my = await loadCard() || {};
+    const r = await Api.call('home', {code});
+    let stamps = {}, valid = '';
+    if (code && r.card && r.card.ok) { valid = code; stamps = r.card.stamps; cardCode = code; LS.set('stamp-code', code); }
+    else if (code && r.card && r.card.error === 'not_found') { localStorage.removeItem('stamp-code'); cardCode = null; }
+    const fresh = {code: valid, today: r.today, sakes: r.sakes, stamps};
+    homeCache.set(fresh);
+    if (!view || JSON.stringify(view) !== JSON.stringify(fresh)) drawCustomer(fresh, flash);
   } catch (e) {
-    const c = LS.get('sakes-cache'); if (!c) { app.innerHTML = netErr(); return; }
-    sakes = sortSakes(JSON.parse(c).sakes); flash = (flash || '') + netErr();
+    if (!view) app.innerHTML = netErr();
   }
+}
+function drawCustomer(view, flash) {
+  const sakes = sortSakes(view.sakes), my = view.stamps || {}, t = view.today || today();
   syncUrl();
   const shown = sakes.filter(m => !m.hidden || my[m.id]);          // 非表示でも、飲んだ分は残す
   const next = sakes.filter(m => m.status === 'next' && !m.hidden);
@@ -2536,7 +2542,7 @@ async function renderCustomer(flash) {
   h += `<div class="progress"><b>${tr('count')(got)}</b><span class="note"> ${tr('of')(total)}</span><div class="bar"><i style="width:${pct}%"></i></div><div class="note">${tr('reward')}</div></div><h2>${tr('card')}</h2><div class="grid">`;
   h += shown.map(m => {
     const on = my[m.id], future = m.status === 'next';
-    return `<div class="cell ${on ? 'on' : ''} ${future ? 'future' : ''}" data-id="${esc(m.id)}">${on && m.photo ? `<img src="${esc(m.photo)}" alt="">` : ''}${on ? '<div class="stamp"><b>済</b></div>' : ''}<span class="lbl">${esc(sname(m))}</span></div>`;
+    return `<div class="cell ${on ? 'on' : ''} ${future ? 'future' : ''}" data-id="${esc(m.id)}">${on && m.photo ? `<img loading="lazy" decoding="async" src="${esc(m.photo)}" alt="">` : ''}${on ? '<div class="stamp"><b>済</b></div>' : ''}<span class="lbl">${esc(sname(m))}</span></div>`;
   }).join('') + '</div>';
   h += `<p class="note">${tr('how')}</p>`;
   h += `<div class="foot"><a href="#staff">${tr('staff')}</a></div>`;
@@ -2549,7 +2555,7 @@ async function renderCustomer(flash) {
   });
 }
 function sakeCard(m, kind, my) {
-  return `<div class="card">${m.photo ? `<img class="ph" src="${esc(m.photo)}" alt="${esc(sname(m))}">` : ''}<div class="body"><span class="tag next">${tr('nextTag')}</span>${my[m.id] ? `<span class="tag got">${tr('got')}</span>` : ''}<div class="name">${esc(sname(m))}</div><div class="period">${esc(m.brewer)}</div>${snote(m) ? `<div class="note">${esc(snote(m))}</div>` : ''}</div></div>`;
+  return `<div class="card">${m.photo ? `<img class="ph" loading="lazy" decoding="async" src="${esc(m.photo)}" alt="${esc(sname(m))}">` : ''}<div class="body"><span class="tag next">${tr('nextTag')}</span>${my[m.id] ? `<span class="tag got">${tr('got')}</span>` : ''}<div class="name">${esc(sname(m))}</div><div class="period">${esc(m.brewer)}</div>${snote(m) ? `<div class="note">${esc(snote(m))}</div>` : ''}</div></div>`;
 }
 
 function openRestore() {
@@ -2622,7 +2628,7 @@ async function doLogin(action, payload) {
   document.querySelectorAll('.modal').forEach(m => m.remove());
   let flash;
   try {
-    await loadCard();
+    cardCode = savedCode() || null;
     const r = await Api.call(action, {...payload, code: cardCode || ''});
     if (r.ok) { cardCode = r.code; LS.set('stamp-code', cardCode); LS.set('login-provider', action === 'loginLine' ? 'line' : 'google'); flash = box(tr('loginOk')); } else flash = box(tr('loginFail'));
   } catch (e) { flash = netErr(); }
@@ -2634,8 +2640,11 @@ async function handleTicket(token) {
   history.replaceState(null, '', location.pathname);
   let flash;
   try {
-    await loadCard(); await ensureCard();
-    const r = await Api.call('redeem', {code: cardCode, token});
+    cardCode = savedCode() || null;
+    if (!cardCode) await ensureCard();
+    let r = await Api.call('redeem', {code: cardCode, token});
+    if (!r.ok && r.error === 'no_card') { localStorage.removeItem('stamp-code'); cardCode = null; await ensureCard(); r = await Api.call('redeem', {code: cardCode, token}); }
+    if (r.ok) { const c = homeCache.get(); if (c) { c.code = cardCode; c.stamps = r.stamps; homeCache.set(c); } }
     if (r.ok && r.added.length) savePromptDone = false;
     if (r.ok && r.added.length) flash = box(`<div style="text-align:center"><div class="big-stamp pop">済</div><b>${tr('added')(r.added.length)}</b><p>${r.added.map(m => esc(sname(m))).join('<br>')}</p>${r.already.length ? `<p class="note">${tr('already')}: ${r.already.map(m => esc(sname(m))).join(', ')}</p>` : ''}</div>`);
     else if (r.ok) flash = box(tr('allAlready'));
@@ -2667,7 +2676,7 @@ async function renderStaff() {
   if (!sakes.length) h += '<p class="note">まだSAKEがありません。「最強DBから取り込む」から登録してください。</p>';
   h += sakes.map(m => {
     const st = m.hidden ? '非表示' : m.status === 'next' ? '次回予定' : '提供済み';
-    return `<div class="staffrow" data-id="${esc(m.id)}"><input type="checkbox" data-act="pick" ${picked.has(m.id) ? 'checked' : ''} ${m.status === 'next' ? 'disabled' : ''}>${m.photo ? `<img src="${esc(m.photo)}">` : '<img>'}<div class="t"><b>${esc(m.name)}</b><span class="note">${st}</span></div><button class="sm sub" data-act="edit">編集</button></div>`;
+    return `<div class="staffrow" data-id="${esc(m.id)}"><input type="checkbox" data-act="pick" ${picked.has(m.id) ? 'checked' : ''} ${m.status === 'next' ? 'disabled' : ''}>${m.photo ? `<img loading="lazy" src="${esc(m.photo.replace('=w600', '=w120'))}">` : '<img>'}<div class="t"><b>${esc(m.name)}</b><span class="note">${st}</span></div><button class="sm sub" data-act="edit">編集</button></div>`;
   }).join('');
   h += '<h2>設定</h2><div class="row"><button class="sub" id="pwchg">パスワード変更</button><button class="sub" id="logout">ログアウト</button><button class="sub" onclick="location.hash=\'\'">お客さん画面</button></div>';
   if (!API_URL) h += '<p class="note">※ 試用モードです。データはこの端末内だけに保存されます。(試用のパスワード: kofune-test)</p>';

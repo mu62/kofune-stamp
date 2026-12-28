@@ -27,9 +27,10 @@ function doGet() {
 }
 
 function route_(p) {
-  const pub = ['sakes', 'register', 'card', 'redeem', 'login', 'loginGoogle', 'loginLine'];
+  const pub = ['home', 'sakes', 'register', 'card', 'redeem', 'login', 'loginGoogle', 'loginLine'];
   if (pub.indexOf(p.action) < 0 && !isStaff_(p.auth)) return {ok: false, error: 'auth'};
   switch (p.action) {
+    case 'home': return home_(String(p.code || ''));
     case 'sakes': return {ok: true, today: today_(), sakes: readSakes_().map(publicSake_)};
     case 'register': return register_();
     case 'card': return card_(String(p.code || ''));
@@ -60,14 +61,25 @@ function sakesSheet_() { return sheet_('sakes', SAKE_HEAD); }
 function cardsSheet_() { return sheet_('cards', ['code', 'created']); }
 function stampsSheet_() { return sheet_('stamps', ['code', 'sakeId', 'date']); }
 function cell_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v == null ? '' : v); }
+/* 速くするためのキャッシュ(スクリプトキャッシュ)。書き込みのたびに該当分を消す */
+function cacheGet_(key) { try { const v = CacheService.getScriptCache().get(key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function cachePut_(key, val, sec) { try { CacheService.getScriptCache().put(key, JSON.stringify(val), sec); } catch (e) {} }
+function cacheDel_(key) { try { CacheService.getScriptCache().remove(key); } catch (e) {} }
 function readSakes_() {
+  const hit = cacheGet_('sakes');
+  if (hit) return hit;
+  const list = readSakesRaw_();
+  cachePut_('sakes', list, 600);
+  return list;
+}
+function readSakesRaw_() {
   const rows = sakesSheet_().getDataRange().getValues().slice(1);
   return rows.filter(function (r) { return r[0]; }).map(function (r) {
     return {id: String(r[0]), name: String(r[1]), nameEn: String(r[2] || ''), brewer: String(r[3] || ''), status: String(r[4]) === 'next' ? 'next' : '',
       photoId: String(r[5] || ''), note: String(r[6] || ''), noteEn: String(r[7] || ''), hidden: r[8] === true || String(r[8]) === 'TRUE' || String(r[8]) === '1'};
   });
 }
-function photoUrl_(id) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w800' : ''; }
+function photoUrl_(id) { return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w600' : ''; }
 function publicSake_(m) {
   return {id: m.id, name: m.name, nameEn: m.nameEn || m.name, brewer: m.brewer, status: m.status, note: m.note, noteEn: m.noteEn || m.note, photo: photoUrl_(m.photoId), hidden: m.hidden};
 }
@@ -87,11 +99,23 @@ function register_() {
 }
 function cardExists_(code) {
   if (!/^[A-Z2-9]{10}$/.test(code)) return false;
-  return !!cardsSheet_().createTextFinder(code).matchEntireCell(true).findNext();
+  if (cacheGet_('cx_' + code)) return true;
+  const ok = !!cardsSheet_().createTextFinder(code).matchEntireCell(true).findNext();
+  if (ok) cachePut_('cx_' + code, 1, 21600);
+  return ok;
 }
 function stampsOf_(code) {
+  const hit = cacheGet_('st_' + code);
+  if (hit) return hit;
   const out = {};
   stampsSheet_().getDataRange().getValues().slice(1).forEach(function (r) { if (String(r[0]) === code) out[String(r[1])] = cell_(r[2]); });
+  cachePut_('st_' + code, out, 3600);
+  return out;
+}
+/* 画面表示に必要なもの(SAKE一覧とカード)を1回の通信で返す */
+function home_(code) {
+  const out = {ok: true, today: today_(), sakes: readSakes_().map(publicSake_), card: null};
+  if (code) out.card = card_(code);
   return out;
 }
 function card_(code) {
@@ -118,6 +142,7 @@ function redeem_(code, token) {
       stampsSheet_().appendRow([code, id, t]);
       st[id] = t; added.push(publicSake_(m));
     });
+    if (added.length) cacheDel_('st_' + code);
     return {ok: true, added: added, already: already, stamps: st};
   } finally { lock.releaseLock(); }
 }
@@ -246,6 +271,7 @@ function saveSake_(m) {
     const rec = [id, String(m.name).slice(0, 80), String(m.nameEn || '').slice(0, 80), String(m.brewer || '').slice(0, 40), m.status === 'next' ? 'next' : '',
       photoId, String(m.note || '').slice(0, 600), String(m.noteEn || '').slice(0, 1200), m.hidden ? 'TRUE' : ''];
     writeSake_(sh, idx, rec);
+    cacheDel_('sakes');
     return {ok: true};
   } finally { lock.releaseLock(); }
 }
@@ -290,6 +316,7 @@ function importSake_(key, status) {
   try {
     if (readSakes_().some(function (m) { return m.id === key; })) return {ok: false, error: 'exists'};
     writeSake_(sakesSheet_(), -1, [key, item.name.slice(0, 80), item.nameEn.slice(0, 80), item.brewer, status === 'next' ? 'next' : '', copyPhoto_(item.srcPhoto, key), item.note.slice(0, 600), item.noteEn.slice(0, 1200), '']);
+    cacheDel_('sakes');
     return {ok: true};
   } finally { lock.releaseLock(); }
 }
