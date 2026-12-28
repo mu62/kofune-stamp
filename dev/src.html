@@ -245,7 +245,7 @@ async function renderCustomer(flash) {
   h += `<div class="foot"><a href="#staff">${tr('staff')}</a></div>`;
   app.innerHTML = h;
   initHeader(cardCode && got > 0 && !LS.get('login-provider'));
-  if (cardCode && got > 0 && !LS.get('login-provider') && !sessionStorage.getItem('save-prompt')) showSavePrompt();
+  if (cardCode && got > 0 && !LS.get('login-provider') && !savePromptDone) showSavePrompt();
   app.querySelectorAll('.cell:not(.future)').forEach(c => c.onclick = () => {
     const m = shown.find(x => x.id === c.dataset.id);
     showModal(`<h3>${esc(sname(m))}</h3>${m.photo ? `<img style="width:100%;border-radius:10px" src="${esc(m.photo)}">` : ''}${m.brewer ? `<p class="note">${esc(m.brewer)}</p>` : ''}<p>${my[m.id] ? tr('stamped')(my[m.id]) : tr('notYet')}</p>${snote(m) ? `<p>${esc(snote(m))}</p>` : ''}`);
@@ -266,7 +266,7 @@ function openRestore() {
 }
 /* ログインしていない人に、データを失わないための保存方法(ログイン / 復元コードのスクリーンショット)を案内する */
 function showSavePrompt() {
-  sessionStorage.setItem('save-prompt', '1');
+  savePromptDone = true;
   const el = showModal(`<h3>${tr('promptTitle')}</h3><p style="text-align:left">${tr('promptBody')}</p>
     <div class="opt"><b>${tr('optLogin')}</b>${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:6px 0;display:flex;justify-content:center"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}</div>
     <div class="opt"><b>${tr('optShot')}</b><div class="note">${tr('codeLabel')}</div><div class="code">${showCode(cardCode)}</div><p class="note" style="margin:0">${tr('shotNote')}</p></div>
@@ -274,6 +274,7 @@ function showSavePrompt() {
   initLogin();
 }
 
+let savePromptDone = false, bubbleClosed = false;   // 再読み込みするたびに、もう一度案内を出す
 /* ===== 任意ログイン(Google / LINE)。復元コードのカードにアカウントを結び付ける ===== */
 const lineRedirect = () => location.origin + location.pathname;
 const loginOn = () => !!(GOOGLE_CLIENT_ID || LINE_CHANNEL_ID || !API_URL);
@@ -288,9 +289,9 @@ function initHeader(showBubble) {
   a.onclick = prov ? openAccount : openLogin;
   const b = document.getElementById('bubble');
   b.firstChild.textContent = tr('bubble');
-  b.style.display = showBubble && loginOn() && !sessionStorage.getItem('bubble-closed') ? 'block' : 'none';
+  b.style.display = showBubble && loginOn() && !bubbleClosed ? 'block' : 'none';
   b.onclick = () => openLogin();
-  document.getElementById('bubble-x').onclick = e => { e.stopPropagation(); sessionStorage.setItem('bubble-closed', '1'); b.style.display = 'none'; };
+  document.getElementById('bubble-x').onclick = e => { e.stopPropagation(); bubbleClosed = true; b.style.display = 'none'; };
 }
 function openLogin() {
   const el = showModal(loginBody());
@@ -338,7 +339,7 @@ async function handleTicket(token) {
   try {
     await loadCard(); await ensureCard();
     const r = await Api.call('redeem', {code: cardCode, token});
-    if (r.ok && r.added.length) sessionStorage.removeItem('save-prompt');
+    if (r.ok && r.added.length) savePromptDone = false;
     if (r.ok && r.added.length) flash = box(`<div style="text-align:center"><div class="big-stamp pop">済</div><b>${tr('added')(r.added.length)}</b><p>${r.added.map(m => esc(sname(m))).join('<br>')}</p>${r.already.length ? `<p class="note">${tr('already')}: ${r.already.map(m => esc(sname(m))).join(', ')}</p>` : ''}</div>`);
     else if (r.ok) flash = box(tr('allAlready'));
     else if (r.error === 'expired') flash = box(tr('expired'));
