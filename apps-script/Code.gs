@@ -166,6 +166,12 @@ function accountLogin_(provider, sub, curCode) {
   } finally { lock.releaseLock(); }
 }
 
+/* 初回だけ、Apps Scriptの画面でこの関数を選んで「実行」し、外部サービス接続(LINE/Google)の承認をします */
+function authorizeExternal() {
+  UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=test', {muteHttpExceptions: true});
+  Logger.log('ok');
+}
+
 /* ---------- スタッフ ---------- */
 function login_(password) {
   const pass = PropertiesService.getScriptProperties().getProperty('STAFF_PASS');
