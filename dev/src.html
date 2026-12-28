@@ -167,6 +167,7 @@ const I18N = {
     reward: '特典は準備中です。', save: 'カードの保存・引き継ぎ', yourCode: 'あなたの復元コード', codeNote: 'スマホの変更やブラウザのデータ削除でスタンプが見えなくなったら、このコードを入力すると戻せます。スクリーンショットかメモで保存してください。',
     noCode: '最初のスタンプを押すと、復元コードが発行されます。', restore: 'コードを入力して復元', restoreTitle: 'カードを復元', restoreGo: '復元する', notFound: 'そのコードは見つかりませんでした', restored: '✅ カードを復元しました。',
     loginTitle: 'ログインで引き継ぎ(任意)', loginNote: 'ログインすると、機種変更やデータ削除のあとでも、同じアカウントでカードを呼び出せます。保存するのは各サービスの利用者IDだけで、名前やメールアドレスは保存しません。復元コードも引き続き使えます。', loginGoogle: 'Googleでログイン', loginLine: 'LINEでログイン', loginOk: '✅ ログインしました。このアカウントでカードを引き継げます。', loginFail: '⚠️ ログインできませんでした。もう一度お試しください。',
+    logout: 'ログアウト(この端末からカードを外す)', logoutAsk: code => `この端末からカードを外します。スタンプは消えません。\n再び見るには、復元コード(${code})の入力か、GoogleまたはLINEでのログインが必要です。\n復元コードは保存しましたか? ログアウトしてよいですか?`, loggedOut: '✅ ログアウトしました。',
     staff: 'スタッフ用', close: '閉じる', netErr: '通信できませんでした。電波の良い場所でもう一度お試しください。', notYet: 'まだスタンプがありません。', stamped: d => `✅ スタンプ済み (${d})`,
     added: n => `${n}件のスタンプを押しました！`, already: '押印済み', allAlready: '✅ このSAKEはすべて押印済みです。', expired: '⚠️ このQRコードは有効期限が切れています。スタッフにもう一度お声がけください。', used: '⚠️ このQRコードは別のカードで使われています。', invalid: '⚠️ このQRコードは無効です。', saveCode: '画面の下に復元コードがあります。保存しておくと安心です。'},
   en: {sub: 'Collect the SAKE you enjoy at KOFUNE', menu: 'See what we are serving now', next: 'Coming soon', nextTag: 'Next', got: 'Stamped',
@@ -175,6 +176,7 @@ const I18N = {
     reward: 'A reward is coming soon.', save: 'Save / transfer your card', yourCode: 'Your recovery code', codeNote: 'If your stamps disappear after changing phones or clearing browser data, enter this code to get them back. Please save it as a screenshot or a note.',
     noCode: 'Your recovery code appears after your first stamp.', restore: 'Restore with a code', restoreTitle: 'Restore your card', restoreGo: 'Restore', notFound: 'That code was not found.', restored: '✅ Your card has been restored.',
     loginTitle: 'Log in to keep your card (optional)', loginNote: 'After logging in, you can bring your card back on a new phone or after clearing data. We only store the service user ID, never your name or email. Your recovery code still works.', loginGoogle: 'Continue with Google', loginLine: 'Continue with LINE', loginOk: '✅ Logged in. You can now restore this card with this account.', loginFail: '⚠️ Login failed. Please try again.',
+    logout: 'Log out (remove the card from this device)', logoutAsk: code => `This removes the card from this device. Your stamps are not deleted.\nTo see them again, enter your recovery code (${code}) or log in with Google or LINE.\nHave you saved your recovery code? Log out?`, loggedOut: '✅ Logged out.',
     staff: 'Staff', close: 'Close', netErr: 'Could not connect. Please try again with a better signal.', notYet: 'No stamp yet.', stamped: d => `✅ Stamped (${d})`,
     added: n => `${n} stamp(s) added!`, already: 'Already stamped', allAlready: '✅ All of these were already stamped.', expired: '⚠️ This QR code has expired. Please ask our staff again.', used: '⚠️ This QR code was used by another card.', invalid: '⚠️ This QR code is not valid.', saveCode: 'Your recovery code is at the bottom of the page. Please save it.'}
 };
@@ -230,10 +232,17 @@ async function renderCustomer(flash) {
     return `<div class="cell ${on ? 'on' : ''} ${future ? 'future' : ''}" data-id="${esc(m.id)}">${on && m.photo ? `<img src="${esc(m.photo)}" alt="">` : ''}${on ? '<div class="stamp"><b>済</b></div>' : ''}<span class="lbl">${esc(sname(m))}</span></div>`;
   }).join('') + '</div>';
   h += `<p class="note">${tr('how')}</p>`;
-  h += `<h2>${tr('save')}</h2><div class="card"><div class="body">${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div><p class="note">${tr('codeNote')}</p>` : `<p class="note">${tr('noCode')}</p>`}<button class="sub sm" id="restore">${tr('restore')}</button></div></div>${loginBlock()}`;
+  h += `<h2>${tr('save')}</h2><div class="card"><div class="body">${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div><p class="note">${tr('codeNote')}</p>` : `<p class="note">${tr('noCode')}</p>`}<button class="sub sm" id="restore">${tr('restore')}</button>${cardCode ? ` <button class="danger sm" id="logout">${tr('logout')}</button>` : ''}</div></div>${loginBlock()}`;
   h += `<div class="foot"><a href="#staff">${tr('staff')}</a></div>`;
   app.innerHTML = h;
   initLogin();
+  const lo = document.getElementById('logout');
+  if (lo) lo.onclick = () => {
+    if (!confirm(tr('logoutAsk')(showCode(cardCode)))) return;
+    localStorage.removeItem('stamp-code'); cardCode = null;
+    if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+    history.replaceState(null, '', location.pathname); renderCustomer(box(tr('loggedOut')));
+  };
   document.getElementById('restore').onclick = () => {
     const el = showModal(`<h3>${tr('restoreTitle')}</h3><input id="rc" placeholder="XXXXX-XXXXX" autocapitalize="characters"><button id="rgo">${tr('restoreGo')}</button>`);
     el.querySelector('#rgo').onclick = async () => {
