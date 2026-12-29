@@ -183,7 +183,18 @@ function accountLogin_(provider, sub, curCode) {
   try {
     const sh = accountsSheet_();
     const rows = sh.getDataRange().getValues().slice(1);
-    for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === provider && String(rows[i][1]) === 's:' + sub) return {ok: true, code: String(rows[i][2]), linked: false};
+    for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === provider && String(rows[i][1]) === 's:' + sub) {
+      const own = String(rows[i][2]);
+      // ログアウト中に別のカードで押したスタンプを、アカウントのカードへ引き継ぐ
+      let merged = 0;
+      if (curCode && curCode !== own && cardExists_(curCode)) {
+        cacheDel_('st_' + curCode); cacheDel_('st_' + own);
+        const mine = stampsOf_(own), cur = stampsOf_(curCode);
+        Object.keys(cur).forEach(function (id) { if (!mine[id]) { stampsSheet_().appendRow([own, id, cur[id]]); merged++; } });
+        cacheDel_('st_' + own);
+      }
+      return {ok: true, code: own, linked: false, merged: merged};
+    }
     let code = curCode, created = false;
     if (!cardExists_(code)) { code = newCode_(); cardsSheet_().appendRow([code, new Date()]); created = true; }
     sh.appendRow([provider, 's:' + sub, code, new Date()]);  // 数字だけのIDが数値に変換されないよう接頭辞を付ける

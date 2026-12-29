@@ -124,7 +124,7 @@ const Mock = {
         const prov = action === 'loginGoogle' ? 'google' : 'line', sub = String(p.idToken || p.authCode || '').replace(/^mock:/, '');
         if (!sub) return {ok: false, error: 'login_failed'};
         d.accounts = d.accounts || {}; const k = prov + ':' + sub;
-        if (d.accounts[k]) return {ok: true, code: d.accounts[k], linked: false};
+        if (d.accounts[k]) { const own = d.accounts[k]; let merged = 0; const cur = d.cards[p.code]; if (cur && p.code !== own) { d.cards[own] = d.cards[own] || {}; Object.keys(cur).forEach(id => { if (!d.cards[own][id]) { d.cards[own][id] = cur[id]; merged++; } }); this.save(d); } return {ok: true, code: own, linked: false, merged}; }
         let code = p.code, created = false; if (!d.cards[code]) { code = newCode(); d.cards[code] = {}; created = true; }
         d.accounts[k] = code; this.save(d); return {ok: true, code, linked: !created, created};
       }
