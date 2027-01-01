@@ -124,6 +124,13 @@ const Mock = {
         const prov = action === 'loginGoogle' ? 'google' : 'line', sub = String(p.idToken || p.authCode || '').replace(/^mock:/, '');
         if (!sub) return {ok: false, error: 'login_failed'};
         d.accounts = d.accounts || {}; const k = prov + ':' + sub;
+        if (p.link) {
+          if (!d.cards[p.code]) return {ok: false, error: 'no_card'};
+          const own = d.accounts[k]; let merged = 0;
+          if (!own) d.accounts[k] = p.code;
+          else if (own !== p.code) { Object.keys(d.cards[own] || {}).forEach(id => { if (!d.cards[p.code][id]) { d.cards[p.code][id] = d.cards[own][id]; merged++; } }); Object.keys(d.accounts).forEach(x => { if (d.accounts[x] === own) d.accounts[x] = p.code; }); }
+          this.save(d); return {ok: true, code: p.code, merged};
+        }
         if (d.accounts[k]) { const own = d.accounts[k]; let merged = 0; const cur = d.cards[p.code]; if (cur && p.code !== own) { d.cards[own] = d.cards[own] || {}; Object.keys(cur).forEach(id => { if (!d.cards[own][id]) { d.cards[own][id] = cur[id]; merged++; } }); this.save(d); } return {ok: true, code: own, linked: false, merged}; }
         let code = p.code, created = false; if (!d.cards[code]) { code = newCode(); d.cards[code] = {}; created = true; }
         d.accounts[k] = code; this.save(d); return {ok: true, code, linked: !created, created};
@@ -174,7 +181,7 @@ const I18N = {
     card: 'スタンプカード', how: 'KOFUNEの店頭で飲んだSAKEが、お会計のあとスタンプになります(ボトルの購入は対象外です)。お会計のときにスタッフがQRコードを出しますので、読み取ってください。過去に飲んだSAKEも、スタッフにお伝えください。',
     reward: '特典は準備中です。', save: 'カードの保存・引き継ぎ', yourCode: 'あなたの復元コード', codeNote: 'スマホの変更やブラウザのデータ削除でスタンプが見えなくなったら、このコードを入力すると戻せます。スクリーンショットかメモで保存してください。',
     noCode: '最初のスタンプを押すと、復元コードが発行されます。', restore: 'コードを入力して復元', restoreTitle: 'カードを復元', restoreGo: '復元する', notFound: 'そのコードは見つかりませんでした', restored: '✅ カードを復元しました。',
-    loginTitle: 'ログイン', loginNote: 'ログインすると、機種変更やデータ削除のあとでも、同じアカウントでカードを呼び出せます。保存するのは各サービスの利用者IDだけで、名前やメールアドレスは保存しません。復元コードも引き続き使えます。', loginGoogle: 'Googleでログイン', loginLine: 'LINEでログイン', loginOk: '✅ ログインしました。このアカウントでカードを引き継げます。', loginFail: '⚠️ ログインできませんでした。もう一度お試しください。',
+    loginTitle: 'ログイン', loginNote: 'ログインすると、機種変更やデータ削除のあとでも、同じアカウントでカードを呼び出せます。保存するのは各サービスの利用者IDだけで、名前やメールアドレスは保存しません。復元コードも引き続き使えます。', loginGoogle: 'Googleでログイン', loginLine: 'LINEでログイン', loginOk: '✅ ログインしました。このアカウントでカードを引き継げます。', loginFail: '⚠️ ログインできませんでした。もう一度お試しください。', linkTitle: '別のログイン方法も連携', linkNote: 'LINEとGoogleの両方を連携すると、どちらでログインしても同じカードが開きます。すでに別のカードができていた場合は、スタンプを合算して1枚にまとめます。', linkOk: n => n ? `✅ 連携しました。スタンプ${n}個を今のカードにまとめました。` : '✅ 連携しました。', lastUsed: p => `前回は${p}でログインしました`,
     promptTitle: 'スタンプを失わないために', promptBody: 'いまはログインしていないため、ブラウザのデータを消したり機種変更したりすると、スタンプが見られなくなります。次のどちらかで保存してください。', optLogin: '① ログインして保存(おすすめ)', optShot: '② この画面をスクリーンショットで保存', codeLabel: '復元コード', shotNote: 'このコードがあれば、あとからスタンプを復元できます。', later: 'あとで',
     bubble: 'ログインして、スタンプを保存しよう', login: 'ログイン', account: 'アカウント', logout: 'ログアウト', logoutAsk: 'ログアウトしますか?(スタンプは消えません。同じアカウントでログインすれば、また見られます)', loggedOut: '✅ ログアウトしました。', loggedInAs: p => `${p}でログイン中`, or: 'または', useCode: '復元コードを入力して復元',
     staff: 'スタッフ用', close: '閉じる', netErr: '通信できませんでした。電波の良い場所でもう一度お試しください。', notYet: 'まだスタンプがありません。', stamped: d => `✅ スタンプ済み (${d})`,
@@ -184,7 +191,7 @@ const I18N = {
     card: 'Stamp card', how: 'SAKE you drink at KOFUNE becomes a stamp after you pay (bottle purchases do not count). Our staff will show you a QR code at checkout. Please scan it. For SAKE you had before, just tell our staff.',
     reward: 'A reward is coming soon.', save: 'Save / transfer your card', yourCode: 'Your recovery code', codeNote: 'If your stamps disappear after changing phones or clearing browser data, enter this code to get them back. Please save it as a screenshot or a note.',
     noCode: 'Your recovery code appears after your first stamp.', restore: 'Restore with a code', restoreTitle: 'Restore your card', restoreGo: 'Restore', notFound: 'That code was not found.', restored: '✅ Your card has been restored.',
-    loginTitle: 'Log in', loginNote: 'After logging in, you can bring your card back on a new phone or after clearing data. We only store the service user ID, never your name or email. Your recovery code still works.', loginGoogle: 'Continue with Google', loginLine: 'Continue with LINE', loginOk: '✅ Logged in. You can now restore this card with this account.', loginFail: '⚠️ Login failed. Please try again.',
+    loginTitle: 'Log in', loginNote: 'After logging in, you can bring your card back on a new phone or after clearing data. We only store the service user ID, never your name or email. Your recovery code still works.', loginGoogle: 'Continue with Google', loginLine: 'Continue with LINE', loginOk: '✅ Logged in. You can now restore this card with this account.', loginFail: '⚠️ Login failed. Please try again.', linkTitle: 'Link another login method', linkNote: 'Link both LINE and Google and either one opens the same card. If the other one already has its own card, its stamps are merged into this one.', linkOk: n => n ? `✅ Linked. ${n} stamp(s) merged into this card.` : '✅ Linked.', lastUsed: p => `Last time you logged in with ${p}`,
     promptTitle: 'Keep your stamps safe', promptBody: 'You are not logged in, so your stamps may disappear if you clear browser data or change phones. Please save them in one of these ways.', optLogin: '1. Log in to save (recommended)', optShot: '2. Take a screenshot of this screen', codeLabel: 'Recovery code', shotNote: 'With this code you can restore your stamps later.', later: 'Later',
     bubble: 'Log in to keep your stamps', login: 'Log in', account: 'Account', logout: 'Log out', logoutAsk: 'Log out? (Your stamps are not deleted. Log in with the same account to see them again.)', loggedOut: '✅ Logged out.', loggedInAs: p => `Logged in with ${p}`, or: 'or', useCode: 'Restore with a recovery code',
     staff: 'Staff', close: 'Close', netErr: 'Could not connect. Please try again with a better signal.', notYet: 'No stamp yet.', stamped: d => `✅ Stamped (${d})`,
@@ -274,7 +281,7 @@ function openRestore() {
 function showSavePrompt() {
   savePromptDone = true;
   const el = showModal(`<h3>${tr('promptTitle')}</h3><p style="text-align:left">${tr('promptBody')}</p>
-    <div class="opt"><b>${tr('optLogin')}</b>${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:6px 0;display:flex;justify-content:center"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}</div>
+    <div class="opt"><b>${tr('optLogin')}</b>${lastHint()}${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:6px 0;display:flex;justify-content:center"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}</div>
     <div class="opt"><b>${tr('optShot')}</b><div class="note">${tr('codeLabel')}</div><div class="code">${showCode(cardCode)}</div><p class="note" style="margin:0">${tr('shotNote')}</p></div>
     <p><button class="link" data-close>${tr('later')}</button></p>`, true);
   initLogin();
@@ -285,9 +292,11 @@ let savePromptDone = false, bubbleClosed = false;   // 再読み込みするた�
 const lineRedirect = () => location.origin + location.pathname;
 const loginOn = () => !!(GOOGLE_CLIENT_ID || LINE_CHANNEL_ID || !API_URL);
 function loginBody() {
-  return `<h3>${tr('loginTitle')}</h3><p class="note" style="text-align:left">${tr('loginNote')}</p>${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:8px 0;display:flex;justify-content:center"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}<div class="sep">${tr('or')}</div><button class="link" id="use-code">${tr('useCode')}</button>`;
+  return `<h3>${tr('loginTitle')}</h3><p class="note" style="text-align:left">${tr('loginNote')}</p>${lastHint()}${GOOGLE_CLIENT_ID || !API_URL ? '<div id="g-btn" style="margin:8px 0;display:flex;justify-content:center"></div>' : ''}${LINE_CHANNEL_ID || !API_URL ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}<div class="sep">${tr('or')}</div><button class="link" id="use-code">${tr('useCode')}</button>`;
 }
 const provName = p => p === 'line' ? 'LINE' : 'Google';
+const lastHint = () => { const p = LS.get('last-provider'); return p ? `<p class="note" style="margin:6px 0"><b>${tr('lastUsed')(provName(p))}</b></p>` : ''; };
+const linkedList = () => { try { return JSON.parse(LS.get('linked-providers') || '[]'); } catch (e) { return []; } };
 function initHeader(showBubble) {
   const a = document.getElementById('acct'), prov = LS.get('login-provider');
   a.style.display = loginOn() ? '' : 'none';
@@ -306,34 +315,40 @@ function openLogin() {
 }
 function openAccount() {
   const prov = LS.get('login-provider');
-  const el = showModal(`<h3>${tr('account')}</h3><p>${tr('loggedInAs')(provName(prov))}</p>${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div>` : ''}<p><button class="danger" id="acct-logout">${tr('logout')}</button></p>`);
+  const have = [prov, ...linkedList()], other = ['google', 'line'].filter(x => !have.includes(x));
+  const linkBox = other.length && loginOn() ? `<div class="opt"><b>${tr('linkTitle')}</b><p class="note" style="text-align:left;margin:4px 0">${tr('linkNote')}</p>${other.includes('google') && (GOOGLE_CLIENT_ID || !API_URL) ? '<div id="g-btn" style="margin:6px 0;display:flex;justify-content:center"></div>' : ''}${other.includes('line') && (LINE_CHANNEL_ID || !API_URL) ? `<button id="line-btn" style="background:#06c755;width:100%;margin:6px 0">${tr('loginLine')}</button>` : ''}</div>` : '';
+  const el = showModal(`<h3>${tr('account')}</h3><p>${tr('loggedInAs')(have.map(provName).join(' + '))}</p>${cardCode ? `<div class="note">${tr('yourCode')}</div><div class="code">${showCode(cardCode)}</div>` : ''}${linkBox}<p><button class="danger" id="acct-logout">${tr('logout')}</button></p>`);
+  initLogin(true);
   el.querySelector('#acct-logout').onclick = () => {
     if (!confirm(tr('logoutAsk'))) return;
-    localStorage.removeItem('stamp-code'); localStorage.removeItem('login-provider'); cardCode = null;
+    localStorage.removeItem('stamp-code'); localStorage.removeItem('login-provider'); localStorage.removeItem('linked-providers'); cardCode = null;
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     el.remove(); history.replaceState(null, '', location.pathname); renderCustomer(box(tr('loggedOut')));
   };
 }
-function initLogin() {
+function initLogin(link) {
   const g = document.getElementById('g-btn'), l = document.getElementById('line-btn');
-  if (g && !API_URL) { g.innerHTML = `<button class="sub" style="width:100%" id="g-mock">${tr('loginGoogle')} (試用)</button>`; g.firstChild.onclick = () => doLogin('loginGoogle', {idToken: 'mock:' + (prompt('試用: アカウント名') || '')}); }
+  if (g && !API_URL) { g.innerHTML = `<button class="sub" style="width:100%" id="g-mock">${tr('loginGoogle')} (試用)</button>`; g.firstChild.onclick = () => doLogin('loginGoogle', {idToken: 'mock:' + (prompt('試用: アカウント名') || '')}, link); }
   else if (g) {
-    const go = () => { google.accounts.id.initialize({client_id: GOOGLE_CLIENT_ID, callback: r => doLogin('loginGoogle', {idToken: r.credential})}); google.accounts.id.renderButton(g, {theme: 'outline', size: 'large', text: 'continue_with', locale: LANG, width: Math.min(320, g.clientWidth || 320)}); };
+    const go = () => { google.accounts.id.initialize({client_id: GOOGLE_CLIENT_ID, callback: r => doLogin('loginGoogle', {idToken: r.credential}, link)}); google.accounts.id.renderButton(g, {theme: 'outline', size: 'large', text: 'continue_with', locale: LANG, width: Math.min(320, g.clientWidth || 320)}); };
     if (window.google && google.accounts) go(); else { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.onload = go; document.head.appendChild(sc); }
   }
   if (l) l.onclick = () => {
-    if (!API_URL) return doLogin('loginLine', {authCode: 'mock:' + (prompt('試用: アカウント名') || '')});
-    const st = rnd() + rnd(); LS.set('line-state', st);
+    if (!API_URL) return doLogin('loginLine', {authCode: 'mock:' + (prompt('試用: アカウント名') || '')}, link);
+    const st = rnd() + rnd(); LS.set('line-state', st); link ? LS.set('line-link', '1') : localStorage.removeItem('line-link');
     location.href = 'https://access.line.me/oauth2/v2.1/authorize?' + new URLSearchParams({response_type: 'code', client_id: LINE_CHANNEL_ID, redirect_uri: lineRedirect(), state: st, scope: 'openid'});
   };
 }
-async function doLogin(action, payload) {
+async function doLogin(action, payload, link) {
   document.querySelectorAll('.modal').forEach(m => m.remove());
   let flash;
   try {
     cardCode = savedCode() || null;
-    const r = await Api.call(action, {...payload, code: cardCode || ''});
-    if (r.ok) { cardCode = r.code; LS.set('stamp-code', cardCode); LS.set('login-provider', action === 'loginLine' ? 'line' : 'google'); flash = box(tr('loginOk')); } else flash = box(tr('loginFail'));
+    const prov = action === 'loginLine' ? 'line' : 'google';
+    if (link && !cardCode) { renderCustomer(box(tr('loginFail'))); return; }
+    const r = await Api.call(action, {...payload, code: cardCode || '', ...(link ? {link: true} : {})});
+    if (r.ok && link) { cardCode = r.code; LS.set('stamp-code', cardCode); LS.set('linked-providers', JSON.stringify([...new Set([...linkedList(), prov])])); flash = box(tr('linkOk')(r.merged || 0)); }
+    else if (r.ok) { cardCode = r.code; LS.set('stamp-code', cardCode); LS.set('login-provider', prov); LS.set('last-provider', prov); localStorage.removeItem('linked-providers'); flash = box(tr('loginOk')); } else flash = box(tr('loginFail'));
   } catch (e) { flash = netErr(); }
   renderCustomer(flash);
 }
@@ -446,8 +461,8 @@ function route() {
   if (location.hash === '#staff') return renderStaff();
   if (q.get('t')) return handleTicket(q.get('t'));
   if (q.get('code') && q.get('state') && q.get('state') === LS.get('line-state')) {   // LINEログインから戻ってきた
-    const c = q.get('code'); localStorage.removeItem('line-state'); history.replaceState(null, '', location.pathname);
-    return doLogin('loginLine', {authCode: c, redirectUri: lineRedirect()});
+    const c = q.get('code'), lk = LS.get('line-link') === '1'; localStorage.removeItem('line-state'); localStorage.removeItem('line-link'); history.replaceState(null, '', location.pathname);
+    return doLogin('loginLine', {authCode: c, redirectUri: lineRedirect()}, lk);
   }
   renderCustomer();
 }

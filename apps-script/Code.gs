@@ -36,8 +36,8 @@ function route_(p) {
     case 'card': return card_(String(p.code || ''));
     case 'redeem': return redeem_(String(p.code || ''), String(p.token || ''));
     case 'login': return login_(String(p.password || ''));
-    case 'loginGoogle': return accountLogin_('google', verifyGoogle_(String(p.idToken || '')), String(p.code || ''));
-    case 'loginLine': return accountLogin_('line', verifyLine_(String(p.authCode || ''), String(p.redirectUri || '')), String(p.code || ''));
+    case 'loginGoogle': return (p.link ? linkAccount_ : accountLogin_)('google', verifyGoogle_(String(p.idToken || '')), String(p.code || ''));
+    case 'loginLine': return (p.link ? linkAccount_ : accountLogin_)('line', verifyLine_(String(p.authCode || ''), String(p.redirectUri || '')), String(p.code || ''));
     case 'adminSakes': return {ok: true, sakes: readSakes_().map(publicSake_)};
     case 'saveSake': return saveSake_(p.sake);
     case 'candidates': return candidates_();
@@ -199,6 +199,29 @@ function accountLogin_(provider, sub, curCode) {
     if (!cardExists_(code)) { code = newCode_(); cardsSheet_().appendRow([code, new Date()]); created = true; }
     sh.appendRow([provider, 's:' + sub, code, new Date()]);  // 数字だけのIDが数値に変換されないよう接頭辞を付ける
     return {ok: true, code: code, linked: !created, created: created};
+  } finally { lock.releaseLock(); }
+}
+
+/* ログイン中のカードに、もう一つのログイン方法(LINE/Google)を連携する。
+ * 連携先にすでに別のカードがあれば、スタンプを今のカードに合算し、そのカードに結び付いていた全アカウントを今のカードへ付け替える */
+function linkAccount_(provider, sub, curCode) {
+  if (!sub) return {ok: false, error: 'login_failed'};
+  if (!cardExists_(curCode)) return {ok: false, error: 'no_card'};
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = accountsSheet_();
+    const rows = sh.getDataRange().getValues().slice(1);
+    let own = '';
+    for (let i = 0; i < rows.length; i++) if (String(rows[i][0]) === provider && String(rows[i][1]) === 's:' + sub) own = String(rows[i][2]);
+    if (!own) { sh.appendRow([provider, 's:' + sub, curCode, new Date()]); return {ok: true, code: curCode, merged: 0}; }
+    if (own === curCode) return {ok: true, code: curCode, merged: 0};
+    let merged = 0;
+    cacheDel_('st_' + curCode); cacheDel_('st_' + own);
+    const mine = stampsOf_(curCode), other = stampsOf_(own);
+    Object.keys(other).forEach(function (id) { if (!mine[id]) { stampsSheet_().appendRow([curCode, id, other[id]]); merged++; } });
+    for (let i = 0; i < rows.length; i++) if (String(rows[i][2]) === own) sh.getRange(i + 2, 3).setValue(curCode);
+    cacheDel_('st_' + curCode);
+    return {ok: true, code: curCode, merged: merged};
   } finally { lock.releaseLock(); }
 }
 
